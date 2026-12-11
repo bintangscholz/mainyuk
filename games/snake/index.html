@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Snake Game - MainYuk</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{background:#0B1120;color:#f1f5f9;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;min-height:100%}
+  body{padding:14px 12px 22px}
+  .wrap{max-width:560px;margin:0 auto}
+  h1{font-size:26px;line-height:1.2;text-align:center;margin:4px 0 4px}
+  h1 span{color:#38bdf8}
+  .sub{text-align:center;color:#94a3b8;font-size:14px;margin-bottom:14px}
+  .card{background:#151F32;border:1px solid #22304d;border-radius:16px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .hud{display:flex;gap:10px;margin-bottom:12px}
+  .stat{flex:1;background:#0B1120;border:1px solid #22304d;border-radius:12px;padding:10px 8px;text-align:center}
+  .stat small{display:block;color:#94a3b8;font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px}
+  .stat strong{font-size:22px;color:#38bdf8}
+  .stage{position:relative;width:100%;aspect-ratio:1/1;background:#0B1120;border:1px solid #22304d;border-radius:14px;overflow:hidden}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  .overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:rgba(11,17,32,.82);text-align:center;padding:20px;z-index:3}
+  .overlay.show{display:flex}
+  .overlay h2{font-size:28px}
+  .overlay p{color:#cbd5e1;font-size:15px;line-height:1.5}
+  .btn{appearance:none;border:0;cursor:pointer;background:linear-gradient(135deg,#2563eb,#38bdf8);color:#fff;font-weight:700;font-size:16px;padding:13px 22px;border-radius:12px;min-height:50px;box-shadow:0 8px 20px rgba(37,99,235,.35)}
+  .btn:active{transform:scale(.98)}
+  .btn.secondary{background:#1e2b44;border:1px solid #2b3f61;box-shadow:none;color:#e2e8f0}
+  .actions{display:flex;gap:10px;margin-top:12px}
+  .actions .btn{flex:1}
+  .pad{display:grid;grid-template-columns:64px 64px 64px;grid-template-rows:56px 56px;gap:8px;justify-content:center;margin:16px auto 4px}
+  .pad button{appearance:none;border:1px solid #2b3f61;background:#1e2b44;color:#fff;font-size:24px;border-radius:14px;cursor:pointer;touch-action:none;user-select:none}
+  .pad button:active{background:#2563eb}
+  .up{grid-column:2;grid-row:1}.left{grid-column:1;grid-row:2}.down{grid-column:2;grid-row:2}.right{grid-column:3;grid-row:2}
+  /* down in center row makes pad compact; extra row unused visually */
+  .how{margin-top:14px;background:#151F32;border:1px solid #22304d;border-radius:14px;padding:14px 16px;color:#cbd5e1;font-size:14px;line-height:1.65}
+  .how h3{color:#fff;font-size:16px;margin-bottom:6px}
+  .how ul{padding-left:18px}
+  kbd{background:#0B1120;border:1px solid #334155;border-bottom-width:2px;border-radius:6px;padding:1px 6px;font-size:12px;color:#e2e8f0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🐍 <span>Snake</span> Game</h1>
+  <p class="sub">Makan apel, tumbuh makin panjang, jangan menabrak!</p>
+
+  <div class="card">
+    <div class="hud">
+      <div class="stat"><small>Skor</small><strong id="score">0</strong></div>
+      <div class="stat"><small>Terbaik</small><strong id="best">0</strong></div>
+      <div class="stat"><small>Panjang</small><strong id="length">3</strong></div>
+    </div>
+
+    <div class="stage" id="stage">
+      <canvas id="game" aria-label="Area permainan Snake"></canvas>
+      <div class="overlay show" id="overlay">
+        <h2 id="overlayTitle">Siap Main?</h2>
+        <p id="overlayText">Arahkan ular memakan apel merah.<br>Setiap apel = +10 poin, ular makin cepat.</p>
+        <button class="btn" id="overlayBtn" type="button">▶ Mulai Main</button>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn" id="restartBtn" type="button">↻ Mulai Lagi</button>
+      <button class="btn secondary" id="pauseBtn" type="button">⏸ Jeda</button>
+    </div>
+
+    <div class="pad" aria-label="Tombol arah">
+      <button class="up" data-dir="up" type="button" aria-label="Atas">▲</button>
+      <button class="left" data-dir="left" type="button" aria-label="Kiri">◀</button>
+      <button class="down" data-dir="down" type="button" aria-label="Bawah">▼</button>
+      <button class="right" data-dir="right" type="button" aria-label="Kanan">▶</button>
+    </div>
+  </div>
+
+  <div class="how">
+    <h3>Cara Bermain</h3>
+    <ul>
+      <li>Di HP: geser (swipe) di area permainan atau tekan tombol panah besar di atas.</li>
+      <li>Di komputer: pakai tombol panah atau <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>. Tekan <kbd>Spasi</kbd> untuk jeda.</li>
+      <li>Makan apel untuk dapat +10 poin. Ular bertambah panjang dan bergerak lebih cepat setiap makan.</li>
+      <li>Permainan berakhir jika ular menabrak dinding atau tubuhnya sendiri. Skor terbaik tersimpan di perangkat ini.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var COLS = 20, ROWS = 20;
+  var canvas = document.getElementById("game");
+  var stage = document.getElementById("stage");
+  var ctx = canvas.getContext("2d");
+  var scoreEl = document.getElementById("score");
+  var bestEl = document.getElementById("best");
+  var lengthEl = document.getElementById("length");
+  var overlay = document.getElementById("overlay");
+  var overlayTitle = document.getElementById("overlayTitle");
+  var overlayText = document.getElementById("overlayText");
+  var overlayBtn = document.getElementById("overlayBtn");
+  var restartBtn = document.getElementById("restartBtn");
+  var pauseBtn = document.getElementById("pauseBtn");
+
+  var best = 0;
+  try { best = parseInt(localStorage.getItem("mainyuk-snake-best") || "0", 10) || 0; } catch(e) { best = 0; }
+
+  var snake, dir, nextDir, apple, score, speedMs, timer, state; // state: ready|playing|paused|over
+  var cell = 20;
+
+  function resize(){
+    var rect = stage.getBoundingClientRect();
+    var size = Math.max(200, Math.floor(Math.min(rect.width, rect.height || rect.width)));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(size * dpr);
+    canvas.height = Math.floor(size * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cell = size / COLS;
+    draw();
+  }
+
+  function placeApple(){
+    while (true) {
+      var a = { x: Math.floor(Math.random()*COLS), y: Math.floor(Math.random()*ROWS) };
+      var clash = false;
+      for (var i=0;i<snake.length;i++){ if (snake[i].x===a.x && snake[i].y===a.y){ clash=true; break; } }
+      if (!clash){ apple = a; return; }
+    }
+  }
+
+  function reset(){
+    snake = [{x:9,y:10},{x:8,y:10},{x:7,y:10}];
+    dir = {x:1,y:0}; nextDir = {x:1,y:0};
+    score = 0; speedMs = 170;
+    placeApple();
+    updateHud();
+  }
+
+  function updateHud(){
+    scoreEl.textContent = String(score);
+    bestEl.textContent = String(best);
+    lengthEl.textContent = String(snake ? snake.length : 3);
+  }
+
+  function roundRect(x,y,w,h,r){
+    r = Math.min(r, w/2, h/2);
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  function draw(){
+    if (!snake) return;
+    var size = cell * COLS;
+    ctx.clearRect(0,0,size,size);
+    // checkerboard
+    for (var y=0;y<ROWS;y++){
+      for (var x=0;x<COLS;x++){
+        ctx.fillStyle = ((x+y)%2===0) ? "#0d1628" : "#0B1120";
+        ctx.fillRect(x*cell, y*cell, cell+1, cell+1);
+      }
+    }
+    // apple
+    if (apple){
+      var ax = apple.x*cell + cell/2, ay = apple.y*cell + cell/2;
+      ctx.fillStyle = "#22c55e";
+      ctx.beginPath(); ctx.ellipse(ax+cell*0.14, ay-cell*0.34, cell*0.16, cell*0.09, -0.6, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = "#92400e"; ctx.lineWidth = Math.max(2, cell*0.09);
+      ctx.beginPath(); ctx.moveTo(ax, ay-cell*0.22); ctx.lineTo(ax+cell*0.06, ay-cell*0.38); ctx.stroke();
+      var grad = ctx.createRadialGradient(ax-cell*0.12, ay-cell*0.12, cell*0.05, ax, ay, cell*0.42);
+      grad.addColorStop(0, "#fca5a5"); grad.addColorStop(0.35, "#ef4444"); grad.addColorStop(1, "#b91c1c");
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(ax, ay+cell*0.04, cell*0.38, 0, Math.PI*2); ctx.fill();
+    }
+    // snake body (tail to head)
+    for (var i=snake.length-1;i>=0;i--){
+      var s = snake[i];
+      var pad = i===0 ? cell*0.04 : cell*0.09;
+      var t = snake.length>1 ? i/(snake.length-1) : 0;
+      ctx.fillStyle = i===0 ? "#38bdf8" : (t<0.5 ? "#22c55e" : "#16a34a");
+      if (i>0 && i%2===0) ctx.fillStyle = "#4ade80";
+      roundRect(s.x*cell+pad, s.y*cell+pad, cell-pad*2, cell-pad*2, cell*0.32);
+      ctx.fill();
+    }
+    // eyes on head
+    var head = snake[0];
+    var hx = head.x*cell + cell/2, hy = head.y*cell + cell/2;
+    var ex = dir.x, ey = dir.y;
+    var px = -ey, py = ex;
+    ctx.fillStyle = "#0B1120";
+    [-1,1].forEach(function(side){
+      var eyeX = hx + ex*cell*0.14 + px*side*cell*0.18;
+      var eyeY = hy + ey*cell*0.14 + py*side*cell*0.18;
+      ctx.beginPath(); ctx.arc(eyeX, eyeY, cell*0.11, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(eyeX+cell*0.03, eyeY-cell*0.03, cell*0.04, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = "#0B1120";
+    });
+  }
+
+  function setDir(name){
+    var map = { up:{x:0,y:-1}, down:{x:0,y:1}, left:{x:-1,y:0}, right:{x:1,y:0} };
+    var d = map[name]; if (!d) return;
+    if (state === "ready" || state === "over") { start(); }
+    if (state !== "playing") return;
+    // prevent reversing into itself (check against current dir)
+    if (d.x === -dir.x && d.y === -dir.y) return;
+    nextDir = d;
+  }
+
+  function step(){
+    dir = nextDir;
+    var head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+    if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) { return gameOver(); }
+    for (var i=0;i<snake.length;i++){
+      if (snake[i].x===head.x && snake[i].y===head.y) { return gameOver(); }
+    }
+    snake.unshift(head);
+    if (apple && head.x===apple.x && head.y===apple.y){
+      score += 10;
+      if (score > best){ best = score; try{ localStorage.setItem("mainyuk-snake-best", String(best)); }catch(e){} }
+      placeApple();
+      speedMs = Math.max(70, speedMs - 6);
+      restartTimer();
+    } else {
+      snake.pop();
+    }
+    updateHud();
+    draw();
+  }
+
+  function restartTimer(){
+    if (timer) clearInterval(timer);
+    timer = setInterval(step, speedMs);
+  }
+
+  function start(){
+    reset();
+    state = "playing";
+    overlay.classList.remove("show");
+    pauseBtn.textContent = "⏸ Jeda";
+    draw();
+    restartTimer();
+  }
+
+  function togglePause(){
+    if (state === "playing"){
+      state = "paused";
+      if (timer) clearInterval(timer);
+      pauseBtn.textContent = "▶ Lanjut";
+      overlayTitle.textContent = "Jeda";
+      overlayText.innerHTML = "Skor kamu saat ini: <b>" + score + "</b><br>Tekan Lanjut untuk meneruskan.";
+      overlayBtn.textContent = "▶ Lanjut Main";
+      overlay.classList.add("show");
+    } else if (state === "paused"){
+      state = "playing";
+      pauseBtn.textContent = "⏸ Jeda";
+      overlay.classList.remove("show");
+      restartTimer();
+    } else {
+      start();
+    }
+  }
+
+  function gameOver(){
+    state = "over";
+    if (timer) clearInterval(timer);
+    if (score > best){ best = score; try{ localStorage.setItem("mainyuk-snake-best", String(best)); }catch(e){} }
+    updateHud();
+    draw();
+    overlayTitle.textContent = "Game Over!";
+    overlayText.innerHTML = "Skor akhir: <b>" + score + "</b> &nbsp;•&nbsp; Terbaik: <b>" + best + "</b><br>Coba lagi dan kalahkan skormu!";
+    overlayBtn.textContent = "↻ Main Lagi";
+    overlay.classList.add("show");
+  }
+
+  overlayBtn.addEventListener("click", function(){
+    if (state === "paused") togglePause(); else start();
+  });
+  restartBtn.addEventListener("click", start);
+  pauseBtn.addEventListener("click", togglePause);
+
+  document.querySelectorAll(".pad button").forEach(function(btn){
+    var handler = function(e){ e.preventDefault(); setDir(btn.getAttribute("data-dir")); };
+    btn.addEventListener("touchstart", handler, {passive:false});
+    btn.addEventListener("mousedown", handler);
+  });
+
+  document.addEventListener("keydown", function(e){
+    var k = e.key;
+    var lower = k.length===1 ? k.toLowerCase() : k;
+    if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].indexOf(k) !== -1) e.preventDefault();
+    if (k==="ArrowUp" || lower==="w") setDir("up");
+    else if (k==="ArrowDown" || lower==="s") setDir("down");
+    else if (k==="ArrowLeft" || lower==="a") setDir("left");
+    else if (k==="ArrowRight" || lower==="d") setDir("right");
+    else if (k===" " || k==="Enter"){
+      if (state==="playing" || state==="paused") togglePause(); else start();
+    }
+  });
+
+  var touchStartX = null, touchStartY = null;
+  canvas.addEventListener("touchstart", function(e){
+    var t = e.changedTouches[0]; touchStartX = t.clientX; touchStartY = t.clientY;
+  }, {passive:true});
+  canvas.addEventListener("touchmove", function(e){ e.preventDefault(); }, {passive:false});
+  canvas.addEventListener("touchend", function(e){
+    if (touchStartX === null) return;
+    var t = e.changedTouches[0];
+    var dx = t.clientX - touchStartX, dy = t.clientY - touchStartY;
+    touchStartX = touchStartY = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    if (Math.abs(dx) > Math.abs(dy)) setDir(dx > 0 ? "right" : "left");
+    else setDir(dy > 0 ? "down" : "up");
+  }, {passive:true});
+
+  window.addEventListener("resize", resize);
+  window.addEventListener("orientationchange", function(){ setTimeout(resize, 120); });
+
+  reset();
+  state = "ready";
+  resize();
+  updateHud();
+  draw();
+})();
+</script>
+</body>
+</html>
