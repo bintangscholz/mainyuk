@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Number Guess — MainYuk</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{background:#0B1120;color:#f1f5f9;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;min-height:100vh}
+  .wrap{width:100%;max-width:560px;margin:0 auto;padding:16px 14px 28px}
+  h1{font-size:28px;margin:6px 0 4px;text-align:center;letter-spacing:.3px}
+  h1 span{color:#38bdf8}
+  .sub{text-align:center;color:#94a3b8;font-size:14px;margin:0 0 16px}
+  .card{background:#151F32;border:1px solid #22314f;border-radius:16px;padding:18px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:16px}
+  .stat{background:#0B1120;border:1px solid #22314f;border-radius:12px;padding:10px 6px;text-align:center}
+  .stat .label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#94a3b8}
+  .stat .value{font-size:22px;font-weight:800;color:#38bdf8;margin-top:2px}
+  .hearts{text-align:center;font-size:20px;letter-spacing:4px;min-height:28px;margin:2px 0 10px}
+  .rangebar{position:relative;height:14px;background:#0B1120;border:1px solid #22314f;border-radius:999px;margin:14px 4px 6px;overflow:hidden}
+  .rangefill{position:absolute;top:0;bottom:0;background:linear-gradient(90deg,#2563eb,#38bdf8);border-radius:999px;transition:left .35s ease,width .35s ease}
+  .rangelabels{display:flex;justify-content:space-between;color:#94a3b8;font-size:12px;margin:0 4px 14px}
+  .message{text-align:center;font-size:18px;font-weight:700;min-height:52px;display:flex;align-items:center;justify-content:center;padding:8px 6px;border-radius:12px;background:#0B1120;border:1px solid #22314f;margin-bottom:16px;line-height:1.35}
+  .message.win{color:#4ade80;border-color:#166534}
+  .message.lose{color:#f87171;border-color:#7f1d1d}
+  .message.hint{color:#facc15}
+  form{display:flex;gap:10px}
+  input[type=number]{flex:1;min-width:0;font-size:24px;font-weight:800;text-align:center;padding:14px 8px;border-radius:12px;border:2px solid #2563eb;background:#0B1120;color:#fff;outline:none}
+  input[type=number]:focus{border-color:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.25)}
+  input[type=number]:disabled{opacity:.45}
+  button{font-family:inherit;cursor:pointer;border:none;border-radius:12px;font-weight:800;transition:transform .08s ease,opacity .15s ease}
+  button:active{transform:scale(.97)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .btn-primary{background:linear-gradient(135deg,#2563eb,#38bdf8);color:#fff;font-size:18px;padding:14px 22px;min-height:56px}
+  .btn-secondary{width:100%;margin-top:12px;background:#1e293b;color:#e2e8f0;border:1px solid #334155;font-size:16px;padding:14px;min-height:52px}
+  .history-title{color:#94a3b8;font-size:13px;text-transform:uppercase;letter-spacing:.08em;margin:18px 0 8px}
+  .history{display:flex;flex-wrap:wrap;gap:8px;min-height:38px}
+  .chip{background:#0B1120;border:1px solid #334155;border-radius:999px;padding:8px 13px;font-size:15px;font-weight:700}
+  .chip small{color:#94a3b8;font-weight:600;margin-left:5px}
+  .chip.up{border-color:#2563eb}.chip.up small{color:#38bdf8}
+  .chip.down{border-color:#b45309}.chip.down small{color:#fbbf24}
+  .chip.correct{border-color:#166534}.chip.correct small{color:#4ade80}
+  .empty{color:#64748b;font-size:14px;padding:8px 0}
+  .help{color:#94a3b8;font-size:14px;line-height:1.6;margin:18px 2px 0;text-align:center}
+  .shake{animation:shake .35s ease}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  @media (max-width:380px){h1{font-size:24px}.btn-primary{padding:14px 16px;font-size:16px}input[type=number]{font-size:20px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Number <span>Guess</span></h1>
+  <p class="sub">Tebak angka rahasia antara 1 sampai 100</p>
+
+  <div class="card">
+    <div class="stats">
+      <div class="stat"><div class="label">Sisa Kesempatan</div><div class="value" id="chances">7</div></div>
+      <div class="stat"><div class="label">Skor</div><div class="value" id="score">0</div></div>
+      <div class="stat"><div class="label">Skor Tertinggi</div><div class="value" id="highScore">0</div></div>
+    </div>
+
+    <div class="hearts" id="hearts" aria-label="Sisa kesempatan"></div>
+
+    <div class="rangebar" aria-hidden="true"><div class="rangefill" id="rangeFill"></div></div>
+    <div class="rangelabels"><span id="rangeLow">1</span><span>rentang kemungkinan</span><span id="rangeHigh">100</span></div>
+
+    <div class="message" id="message" role="status" aria-live="polite">Aku sudah memilih angka rahasia. Silakan tebak!</div>
+
+    <form id="guessForm" autocomplete="off">
+      <input type="number" id="guessInput" min="1" max="100" step="1" inputmode="numeric" placeholder="1–100" aria-label="Angka tebakan">
+      <button type="submit" class="btn-primary" id="guessBtn">Tebak</button>
+    </form>
+
+    <button type="button" class="btn-secondary" id="restartBtn">↻ Mulai Lagi</button>
+
+    <div class="history-title">Riwayat Tebakan</div>
+    <div class="history" id="history"><span class="empty">Belum ada tebakan.</span></div>
+  </div>
+
+  <p class="help">Petunjuk: masukkan angka 1–100 lalu tekan <strong>Tebak</strong>. Kamu punya 7 kesempatan. Ikuti petunjuk “terlalu besar” atau “terlalu kecil” untuk mempersempit rentang. Semakin sedikit tebakan yang dipakai, semakin besar skormu!</p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var MAX_CHANCES = 7;
+  var STORAGE_KEY = "mainyuk_number_guess_high";
+
+  var chancesEl = document.getElementById("chances");
+  var scoreEl = document.getElementById("score");
+  var highScoreEl = document.getElementById("highScore");
+  var heartsEl = document.getElementById("hearts");
+  var messageEl = document.getElementById("message");
+  var formEl = document.getElementById("guessForm");
+  var inputEl = document.getElementById("guessInput");
+  var guessBtn = document.getElementById("guessBtn");
+  var restartBtn = document.getElementById("restartBtn");
+  var historyEl = document.getElementById("history");
+  var rangeFill = document.getElementById("rangeFill");
+  var rangeLowEl = document.getElementById("rangeLow");
+  var rangeHighEl = document.getElementById("rangeHigh");
+
+  var secret = 0;
+  var chancesLeft = MAX_CHANCES;
+  var low = 1;
+  var high = 100;
+  var score = 0;
+  var gameOver = false;
+  var guessed = [];
+
+  function loadHigh() {
+    try {
+      var v = parseInt(localStorage.getItem(STORAGE_KEY), 10);
+      return isNaN(v) ? 0 : v;
+    } catch (e) { return 0; }
+  }
+  function saveHigh(v) {
+    try { localStorage.setItem(STORAGE_KEY, String(v)); } catch (e) {}
+  }
+  var highScore = loadHigh();
+
+  function render() {
+    chancesEl.textContent = String(chancesLeft);
+    scoreEl.textContent = String(score);
+    highScoreEl.textContent = String(highScore);
+    var hearts = "";
+    for (var i = 0; i < MAX_CHANCES; i++) {
+      hearts += i < chancesLeft ? "💙" : "🖤";
+    }
+    heartsEl.textContent = hearts;
+    rangeLowEl.textContent = String(low);
+    rangeHighEl.textContent = String(high);
+    rangeFill.style.left = ((low - 1) / 100 * 100) + "%";
+    rangeFill.style.width = (Math.max(high - low + 1, 1) / 100 * 100) + "%";
+  }
+
+  function setMessage(text, cls) {
+    messageEl.textContent = text;
+    messageEl.className = "message" + (cls ? " " + cls : "");
+  }
+
+  function addHistory(value, kind, label) {
+    if (guessed.length === 1) historyEl.innerHTML = "";
+    var chip = document.createElement("span");
+    chip.className = "chip " + kind;
+    chip.textContent = String(value);
+    var small = document.createElement("small");
+    small.textContent = label;
+    chip.appendChild(small);
+    historyEl.appendChild(chip);
+  }
+
+  function endGame(won) {
+    gameOver = true;
+    inputEl.disabled = true;
+    guessBtn.disabled = true;
+    restartBtn.textContent = "▶ Main Lagi";
+    if (won) {
+      // Skor berdasarkan sisa kesempatan: tebakan pertama = 700, tiap tebakan ekstra -100.
+      score = (chancesLeft + 1) * 100;
+      if (score > highScore) { highScore = score; saveHigh(highScore); }
+      setMessage("🎉 Benar! Angkanya " + secret + ". Skormu " + score + "!", "win");
+    } else {
+      score = 0;
+      setMessage("😢 Kesempatan habis. Angka rahasianya adalah " + secret + ". Coba lagi ya!", "lose");
+    }
+    render();
+    restartBtn.focus();
+  }
+
+  function newGame() {
+    secret = Math.floor(Math.random() * 100) + 1;
+    chancesLeft = MAX_CHANCES;
+    low = 1;
+    high = 100;
+    score = 0;
+    gameOver = false;
+    guessed = [];
+    historyEl.innerHTML = '<span class="empty">Belum ada tebakan.</span>';
+    inputEl.disabled = false;
+    guessBtn.disabled = false;
+    inputEl.value = "";
+    restartBtn.textContent = "↻ Mulai Lagi";
+    setMessage("Aku sudah memilih angka rahasia. Silakan tebak!", "");
+    render();
+    inputEl.focus();
+  }
+
+  formEl.addEventListener("submit", function (event) {
+    event.preventDefault();
+    if (gameOver) return;
+    var value = parseInt(inputEl.value, 10);
+
+    if (isNaN(value) || value < 1 || value > 100) {
+      setMessage("Masukkan angka yang valid antara 1 sampai 100 ya.", "hint");
+      inputEl.classList.remove("shake");
+      void inputEl.offsetWidth;
+      inputEl.classList.add("shake");
+      inputEl.focus();
+      inputEl.select();
+      return;
+    }
+    if (guessed.indexOf(value) !== -1) {
+      setMessage("Angka " + value + " sudah pernah kamu tebak. Coba angka lain!", "hint");
+      inputEl.focus();
+      inputEl.select();
+      return;
+    }
+
+    guessed.push(value);
+    inputEl.value = "";
+
+    if (value === secret) {
+      addHistory(value, "correct", "✓ benar");
+      low = high = secret;
+      endGame(true);
+      return;
+    }
+
+    chancesLeft--;
+
+    if (value < secret) {
+      if (value + 1 > low) low = value + 1;
+      addHistory(value, "up", "▲ terlalu kecil");
+    } else {
+      if (value - 1 < high) high = value - 1;
+      addHistory(value, "down", "▼ terlalu besar");
+    }
+
+    if (chancesLeft <= 0) {
+      render();
+      endGame(false);
+      return;
+    }
+
+    var diff = Math.abs(secret - value);
+    var closeness = diff <= 5 ? " Sudah sangat dekat!" : (diff <= 15 ? " Mulai dekat." : "");
+    if (value < secret) {
+      setMessage("Terlalu kecil! Coba angka yang lebih besar." + closeness, "hint");
+    } else {
+      setMessage("Terlalu besar! Coba angka yang lebih kecil." + closeness, "hint");
+    }
+    render();
+    inputEl.focus();
+  });
+
+  restartBtn.addEventListener("click", newGame);
+
+  newGame();
+})();
+</script>
+</body>
+</html>
