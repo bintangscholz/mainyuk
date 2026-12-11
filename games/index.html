@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MainYuk — Daftar Game (Cek Lokal)</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#0B1120;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:24px 16px 48px}
+  .wrap{max-width:900px;margin:0 auto}
+  h1{font-size:28px;margin-bottom:6px}
+  h1 span{color:#38bdf8}
+  p.sub{color:#94a3b8;margin-bottom:24px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+  .card{background:#151F32;border:1px solid #1e293b;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:8px}
+  .icon{font-size:40px}
+  .card h2{font-size:19px}
+  .cat{color:#38bdf8;font-size:13px;font-weight:600}
+  .desc{color:#cbd5e1;font-size:14px;line-height:1.5;flex:1}
+  .play{display:block;text-align:center;background:linear-gradient(135deg,#2563eb,#38bdf8);color:#fff;text-decoration:none;font-weight:700;padding:14px;border-radius:12px}
+  .play:active{opacity:.85}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Main<span>Yuk</span></h1>
+  <p class="sub">Daftar game untuk cek lokal. Klik Mainkan untuk membuka game.</p>
+  <div class="grid">
+    <div class="card"><div class="icon">🐍</div><h2>Snake Game</h2><div class="cat">Arcade</div><p class="desc">Arahkan ular memakan apel, makin panjang dan makin cepat. Jangan menabrak dinding atau badan sendiri!</p><a class="play" href="snake/">Mainkan</a></div>
+    <div class="card"><div class="icon">🃏</div><h2>Memory Match</h2><div class="cat">Puzzle · Brain Games</div><p class="desc">Balik kartu dan temukan 8 pasang simbol yang sama dengan langkah sesedikit mungkin.</p><a class="play" href="memory-match/">Mainkan</a></div>
+    <div class="card"><div class="icon">🔢</div><h2>2048</h2><div class="cat">Puzzle · Strategy</div><p class="desc">Geser ubin dan gabungkan angka yang sama sampai mencapai 2048.</p><a class="play" href="game-2048/">Mainkan</a></div>
+    <div class="card"><div class="icon">🎯</div><h2>Number Guess</h2><div class="cat">Brain Games · Casual</div><p class="desc">Tebak angka rahasia 1–100 dalam 7 kesempatan dengan petunjuk besar/kecil.</p><a class="play" href="number-guess/">Mainkan</a></div>
+    <div class="card"><div class="icon">❌</div><h2>Tic Tac Toe</h2><div class="cat">Strategy · Casual</div><p class="desc">Kamu X, lawan komputer O. Buat tiga sebaris sebelum komputer menang.</p><a class="play" href="tic-tac-toe/">Mainkan</a></div>
+    <div class="card"><div class="icon">⚡</div><h2>Color Reflex</h2><div class="cat">Reflex</div><p class="desc">Tunggu warna berubah hijau, lalu klik secepat mungkin. Ukur refleksmu dalam milidetik.</p><a class="play" href="color-reflex/">Mainkan</a></div>
+    <div class="card"><div class="icon">🧱</div><h2>Brick Breaker</h2><div class="cat">Arcade · Reflex</div><p class="desc">Pantulkan bola dengan paddle dan hancurkan semua bata. Punya 3 nyawa, level makin cepat.</p><a class="play" href="brick-breaker/">Mainkan</a></div>
+    <div class="card"><div class="icon">🫧</div><h2>Bubble Shooter</h2><div class="cat">Puzzle · Casual</div><p class="desc">Tembak gelembung dan pecahkan 3 warna sama atau lebih sebelum melewati garis bahaya.</p><a class="play" href="bubble-shooter/">Mainkan</a></div>
+  </div>
+</div>
+</body>
+</html>
