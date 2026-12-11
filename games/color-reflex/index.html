@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Color Reflex — MainYuk</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{background:#0B1120;color:#f1f5f9;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  body{min-height:100dvh;padding:14px}
+  .wrap{max-width:640px;margin:0 auto}
+  header{text-align:center;margin:6px 0 14px}
+  h1{font-size:clamp(26px,7vw,38px);letter-spacing:.2px}
+  h1 span{color:#38bdf8}
+  .sub{color:#94a3b8;margin-top:4px;font-size:15px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+  .stat{background:#151F32;border:1px solid #22314f;border-radius:14px;padding:10px 6px;text-align:center}
+  .stat b{display:block;font-size:clamp(17px,5vw,22px);color:#38bdf8;font-variant-numeric:tabular-nums}
+  .stat small{color:#94a3b8;font-size:12px}
+  #area{
+    touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;
+    min-height:min(58dvh,480px);border-radius:16px;border:2px solid #22314f;
+    background:#151F32;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:24px 18px;transition:background .12s ease,border-color .12s ease;
+  }
+  #area:focus-visible{outline:3px solid #38bdf8;outline-offset:3px}
+  #area.waiting{background:#b91c1c;border-color:#ef4444}
+  #area.ready{background:#16a34a;border-color:#4ade80}
+  #area.toosoon{background:#7c2d12;border-color:#fb923c}
+  #area.result{background:#1e3a5f;border-color:#38bdf8}
+  #area.finished{background:#14532d;border-color:#4ade80}
+  #big{font-size:clamp(30px,9vw,52px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+  #msg{margin-top:10px;font-size:clamp(15px,4.5vw,19px);color:#e2e8f0;line-height:1.45;max-width:420px}
+  .icon{font-size:52px;line-height:1;margin-bottom:12px}
+  #rounds{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0;min-height:34px}
+  .chip{background:#151F32;border:1px solid #22314f;border-radius:999px;padding:6px 12px;font-size:14px;color:#cbd5e1;font-variant-numeric:tabular-nums}
+  .chip b{color:#38bdf8}
+  .row{display:flex;gap:10px}
+  button{
+    flex:1;min-height:54px;border:0;border-radius:14px;cursor:pointer;
+    font-size:17px;font-weight:700;font-family:inherit;padding:12px 16px;
+  }
+  button:active{transform:scale(.98)}
+  #btnStart{background:linear-gradient(135deg,#2563eb,#38bdf8);color:#fff}
+  #btnReset{background:#151F32;color:#e2e8f0;border:1px solid #2b3d5f;flex:0 0 118px}
+  .help{background:#151F32;border:1px solid #22314f;border-radius:14px;padding:14px 16px;margin-top:14px;color:#cbd5e1;line-height:1.6;font-size:15px}
+  .help b{color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Color <span>Reflex</span></h1>
+    <p class="sub">Seberapa cepat refleksmu? Uji dalam 5 ronde.</p>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><b id="stRound">0 / 5</b><small>Ronde</small></div>
+    <div class="stat"><b id="stLast">—</b><small>Terakhir (ms)</small></div>
+    <div class="stat"><b id="stBest">—</b><small>Rata-rata terbaik</small></div>
+  </div>
+
+  <div id="area" role="button" tabindex="0" aria-label="Area permainan Color Reflex">
+    <div class="icon" id="icon">⚡</div>
+    <div id="big">Siap?</div>
+    <p id="msg">Klik tombol Mulai atau ketuk area ini untuk mulai.</p>
+  </div>
+
+  <div id="rounds" aria-live="polite"></div>
+
+  <div class="row">
+    <button id="btnStart" type="button">▶ Mulai</button>
+    <button id="btnReset" type="button">↺ Ulang</button>
+  </div>
+
+  <div class="help">
+    <b>Cara main:</b> Klik <b>Mulai</b>, lalu tunggu. Saat area berwarna <b>merah</b>, jangan klik.
+    Begitu berubah <b>hijau</b>, klik atau ketuk secepat mungkin. Waktu reaksimu diukur dalam milidetik (ms).
+    Ada 5 ronde — klik terlalu cepat membuat ronde itu gagal dan harus diulang. Makin kecil angkanya, makin cepat refleksmu!
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var TOTAL = 5;
+  var KEY = "mainyuk-color-reflex-best-avg";
+  var area = document.getElementById("area");
+  var icon = document.getElementById("icon");
+  var big = document.getElementById("big");
+  var msg = document.getElementById("msg");
+  var stRound = document.getElementById("stRound");
+  var stLast = document.getElementById("stLast");
+  var stBest = document.getElementById("stBest");
+  var roundsEl = document.getElementById("rounds");
+  var btnStart = document.getElementById("btnStart");
+  var btnReset = document.getElementById("btnReset");
+
+  var state = "idle"; // idle | waiting | ready | toosoon | result | finished
+  var times = [];
+  var timer = null;
+  var greenAt = 0;
+
+  function bestAvg(){
+    try{
+      var v = parseFloat(localStorage.getItem(KEY));
+      return isFinite(v) && v > 0 ? v : null;
+    }catch(e){ return null; }
+  }
+  function saveBestAvg(v){
+    try{ localStorage.setItem(KEY, String(v)); }catch(e){}
+  }
+  function fmt(v){ return Math.round(v) + " ms"; }
+
+  function renderStats(){
+    var done = times.length;
+    var shown = state === "finished" ? TOTAL : Math.min(done + (state === "idle" ? 0 : 1), TOTAL);
+    stRound.textContent = shown + " / " + TOTAL;
+    stLast.textContent = done ? String(times[done - 1]) : "—";
+    var b = bestAvg();
+    stBest.textContent = b === null ? "—" : fmt(b);
+    roundsEl.innerHTML = "";
+    times.forEach(function(t, i){
+      var s = document.createElement("span");
+      s.className = "chip";
+      s.innerHTML = "Ronde " + (i + 1) + ": <b>" + t + " ms</b>";
+      roundsEl.appendChild(s);
+    });
+  }
+
+  function setArea(cls, ic, title, text){
+    area.className = cls;
+    icon.textContent = ic;
+    big.textContent = title;
+    msg.textContent = text;
+  }
+
+  function clearTimer(){
+    if(timer !== null){ clearTimeout(timer); timer = null; }
+  }
+
+  function startRound(){
+    clearTimer();
+    state = "waiting";
+    btnStart.textContent = "Menunggu hijau…";
+    setArea("waiting", "✋", "Tunggu…",
+      "Ronde " + (times.length + 1) + " dari " + TOTAL + ". Jangan klik dulu. Klik secepatnya saat berubah hijau!");
+    renderStats();
+    var delay = 1000 + Math.random() * 3000; // 1–4 detik
+    timer = setTimeout(function(){
+      timer = null;
+      state = "ready";
+      greenAt = performance.now();
+      setArea("ready", "👆", "KLIK!", "Hijau! Klik sekarang!");
+    }, delay);
+  }
+
+  function startGame(){
+    times = [];
+    stLast.textContent = "—";
+    startRound();
+  }
+
+  function finish(){
+    state = "finished";
+    var sum = times.reduce(function(a,b){ return a + b; }, 0);
+    var avg = sum / times.length;
+    var best = Math.min.apply(null, times);
+    var prev = bestAvg();
+    var isRecord = prev === null || avg < prev;
+    if(isRecord) saveBestAvg(avg);
+    btnStart.textContent = "▶ Main Lagi";
+    setArea("finished", "🏆", fmt(avg),
+      "Rata-rata 5 ronde: " + fmt(avg) + " • Tercepat: " + fmt(best) +
+      (isRecord ? " • Rekor rata-rata baru! 🎉" : " • Rekor rata-rata: " + fmt(bestAvg())) +
+      " Ketuk area atau klik Main Lagi untuk bermain lagi.");
+    renderStats();
+  }
+
+  function press(){
+    if(state === "idle" || state === "finished"){
+      startGame();
+    }else if(state === "waiting"){
+      clearTimer();
+      state = "toosoon";
+      btnStart.textContent = "▶ Coba Lagi";
+      setArea("toosoon", "⚠️", "Terlalu cepat!",
+        "Kamu klik sebelum hijau, ronde " + (times.length + 1) + " gagal. Ketuk area untuk mengulangi ronde ini.");
+      renderStats();
+    }else if(state === "ready"){
+      var t = Math.max(1, Math.round(performance.now() - greenAt));
+      times.push(t);
+      if(times.length >= TOTAL){
+        finish();
+      }else{
+        state = "result";
+        btnStart.textContent = "▶ Ronde Berikutnya";
+        setArea("result", "⚡", fmt(t),
+          "Ronde " + times.length + " selesai. Ketuk area untuk lanjut ke ronde " + (times.length + 1) + ".");
+        renderStats();
+      }
+    }else if(state === "toosoon" || state === "result"){
+      startRound();
+    }
+  }
+
+  function reset(){
+    clearTimer();
+    state = "idle";
+    times = [];
+    btnStart.textContent = "▶ Mulai";
+    setArea("", "⚡", "Siap?", "Klik tombol Mulai atau ketuk area ini untuk mulai.");
+    renderStats();
+  }
+
+  area.addEventListener("pointerdown", function(e){
+    e.preventDefault();
+    press();
+  });
+  area.addEventListener("keydown", function(e){
+    if(e.key === " " || e.key === "Enter"){ e.preventDefault(); press(); }
+  });
+  btnStart.addEventListener("click", function(){
+    if(state === "waiting" || state === "ready") return; // jangan ganggu ronde berjalan
+    press();
+  });
+  btnReset.addEventListener("click", reset);
+
+  renderStats();
+})();
+</script>
+</body>
+</html>
