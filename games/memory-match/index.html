@@ -22,7 +22,9 @@
   .inner{position:relative;width:100%;height:100%;transition:transform .45s cubic-bezier(.4,.1,.2,1);transform-style:preserve-3d}
   .card.flipped .inner,.card.matched .inner{transform:rotateY(180deg)}
   .face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:16px;backface-visibility:hidden;-webkit-backface-visibility:hidden;font-size:clamp(30px,9vw,44px)}
-  .front{background:linear-gradient(145deg,#2563eb,#1d4ed8);border:1px solid #38bdf8;color:#fff;font-size:26px;font-weight:800;box-shadow:0 6px 16px rgba(37,99,235,.35)}
+  .front{background:radial-gradient(circle at 30% 25%,rgba(56,189,248,.55),transparent 55%),linear-gradient(145deg,#2563eb,#1e3a8a);border:1px solid #38bdf8;color:#fff;box-shadow:0 6px 16px rgba(37,99,235,.35);flex-direction:column;gap:2px}
+  .front .star{font-size:clamp(26px,8vw,38px);line-height:1;text-shadow:0 2px 10px rgba(56,189,248,.8)}
+  .front .q{font-size:13px;font-weight:800;letter-spacing:.14em;color:#bae6fd}
   .back{background:#151F32;border:1px solid #2b3d5f;transform:rotateY(180deg)}
   .card.matched .back{background:#0f2a3d;border-color:#38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,.45),0 6px 16px rgba(56,189,248,.25)}
   .card:active .inner{filter:brightness(1.12)}
@@ -128,7 +130,7 @@
     moves = 0; matchedPairs = 0; seconds = 0; started = false;
     movesEl.textContent = "0";
     timerEl.textContent = "0:00";
-    msgEl.textContent = "Ketuk kartu untuk mulai.";
+    msgEl.textContent = "Intip dulu simbolnya, lalu ingat posisinya!";
     overlay.classList.remove("show");
     renderBest();
 
@@ -140,10 +142,19 @@
       btn.className = "card";
       btn.dataset.symbol = sym;
       btn.setAttribute("aria-label", "Kartu tertutup");
-      btn.innerHTML = '<span class="inner"><span class="face front">?</span><span class="face back">' + sym + '</span></span>';
+      btn.innerHTML = '<span class="inner"><span class="face front"><span class="star">⭐</span><span class="q">MAINYUK</span></span><span class="face back">' + sym + '</span></span>';
       btn.addEventListener("click", function(){ onCard(btn); });
       boardEl.appendChild(btn);
     });
+    // Peek preview: show all symbols briefly so players see what is hidden.
+    lock = true;
+    var cards = boardEl.querySelectorAll(".card");
+    cards.forEach(function(c){ c.classList.add("flipped"); });
+    setTimeout(function(){
+      cards.forEach(function(c){ c.classList.remove("flipped"); });
+      lock = false;
+      msgEl.textContent = "Ketuk dua kartu, temukan pasangannya!";
+    }, 1600);
   }
 
   function onCard(card){
