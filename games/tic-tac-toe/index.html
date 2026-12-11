@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Tic Tac Toe — MainYuk</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{background:#0B1120;color:#f1f5f9;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;min-height:100vh}
+  .wrap{width:100%;max-width:520px;margin:0 auto;padding:16px 14px 28px}
+  h1{font-size:28px;margin:6px 0 4px;text-align:center;letter-spacing:.3px}
+  h1 span{color:#38bdf8}
+  .sub{text-align:center;color:#94a3b8;font-size:14px;margin:0 0 16px}
+  .card{background:#151F32;border:1px solid #22314f;border-radius:16px;padding:18px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .scores{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px}
+  .score{background:#0B1120;border:1px solid #22314f;border-radius:12px;padding:10px 6px;text-align:center}
+  .score .label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#94a3b8}
+  .score .value{font-size:24px;font-weight:800;margin-top:2px}
+  .score .value.x{color:#38bdf8}
+  .score .value.o{color:#fb7185}
+  .score .value.draw{color:#e2e8f0}
+  .status{text-align:center;font-size:18px;font-weight:700;min-height:50px;display:flex;align-items:center;justify-content:center;padding:8px 6px;border-radius:12px;background:#0B1120;border:1px solid #22314f;margin-bottom:16px;line-height:1.35}
+  .status.win{color:#4ade80;border-color:#166534}
+  .status.lose{color:#f87171;border-color:#7f1d1d}
+  .status.draw{color:#facc15;border-color:#854d0e}
+  .board{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;max-width:420px;margin:0 auto}
+  .cell{aspect-ratio:1/1;min-height:84px;background:#0B1120;border:2px solid #22314f;border-radius:16px;font-family:inherit;font-size:clamp(44px,14vw,64px);font-weight:900;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:border-color .15s ease,background .15s ease,transform .08s ease;padding:0}
+  .cell:not(:disabled):hover{border-color:#38bdf8}
+  .cell:not(:disabled):active{transform:scale(.96)}
+  .cell.x{color:#38bdf8;text-shadow:0 0 18px rgba(56,189,248,.45)}
+  .cell.o{color:#fb7185;text-shadow:0 0 18px rgba(251,113,133,.4)}
+  .cell.win-cell{background:rgba(37,99,235,.28);border-color:#38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,.35),0 0 22px rgba(56,189,248,.35)}
+  .cell:disabled{cursor:default}
+  .buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+  button.action{font-family:inherit;cursor:pointer;border-radius:12px;font-weight:800;font-size:16px;padding:14px 10px;min-height:54px;transition:transform .08s ease,opacity .15s ease}
+  button.action:active{transform:scale(.97)}
+  .btn-primary{background:linear-gradient(135deg,#2563eb,#38bdf8);color:#fff;border:none}
+  .btn-secondary{background:#1e293b;color:#e2e8f0;border:1px solid #334155}
+  .round-info{text-align:center;color:#94a3b8;font-size:13px;margin:12px 0 0}
+  .help{color:#94a3b8;font-size:14px;line-height:1.6;margin:18px 2px 0;text-align:center}
+  @media (max-width:380px){h1{font-size:24px}.cell{min-height:76px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tic Tac <span>Toe</span></h1>
+  <p class="sub">Kamu bermain sebagai <strong style="color:#38bdf8">X</strong> melawan AI <strong style="color:#fb7185">O</strong></p>
+
+  <div class="card">
+    <div class="scores">
+      <div class="score"><div class="label">Kamu (X)</div><div class="value x" id="scoreX">0</div></div>
+      <div class="score"><div class="label">Seri</div><div class="value draw" id="scoreDraw">0</div></div>
+      <div class="score"><div class="label">AI (O)</div><div class="value o" id="scoreO">0</div></div>
+    </div>
+
+    <div class="status" id="status" role="status" aria-live="polite">Giliranmu! Ketuk kotak kosong.</div>
+
+    <div class="board" id="board" role="grid" aria-label="Papan Tic Tac Toe"></div>
+
+    <div class="buttons">
+      <button type="button" class="action btn-primary" id="restartBtn">↻ Ronde Baru</button>
+      <button type="button" class="action btn-secondary" id="resetScoreBtn">Reset Skor</button>
+    </div>
+    <p class="round-info" id="roundInfo"></p>
+  </div>
+
+  <p class="help">Petunjuk: ketuk kotak kosong untuk menaruh X. Buat tiga X berurutan secara mendatar, menurun, atau diagonal sebelum AI. Yang memulai ronde berganti setiap ronde, dan skormu tersimpan otomatis.</p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var STORAGE_KEY = "mainyuk_tic_tac_toe_scores";
+  var LINES = [
+    [0, 1, 2], [3, 4, 5], [6, 7, 8],
+    [0, 3, 6], [1, 4, 7], [2, 5, 8],
+    [0, 4, 8], [2, 4, 6]
+  ];
+
+  var boardEl = document.getElementById("board");
+  var statusEl = document.getElementById("status");
+  var scoreXEl = document.getElementById("scoreX");
+  var scoreOEl = document.getElementById("scoreO");
+  var scoreDrawEl = document.getElementById("scoreDraw");
+  var restartBtn = document.getElementById("restartBtn");
+  var resetScoreBtn = document.getElementById("resetScoreBtn");
+  var roundInfoEl = document.getElementById("roundInfo");
+
+  var board = ["", "", "", "", "", "", "", "", ""];
+  var cells = [];
+  var gameOver = false;
+  var aiThinking = false;
+  var round = 1;
+  var roundId = 0; // penjaga agar timer AI ronde lama tidak mengganggu ronde baru
+  var starter = "X"; // berganti tiap ronde
+  var scores = loadScores();
+
+  function loadScores() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        return {
+          x: parseInt(parsed.x, 10) || 0,
+          o: parseInt(parsed.o, 10) || 0,
+          draw: parseInt(parsed.draw, 10) || 0
+        };
+      }
+    } catch (e) {}
+    return { x: 0, o: 0, draw: 0 };
+  }
+  function saveScores() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(scores)); } catch (e) {}
+  }
+
+  function winnerOf(b) {
+    for (var i = 0; i < LINES.length; i++) {
+      var a = LINES[i][0], c = LINES[i][1], d = LINES[i][2];
+      if (b[a] && b[a] === b[c] && b[a] === b[d]) {
+        return { player: b[a], line: LINES[i] };
+      }
+    }
+    return null;
+  }
+  function emptyIndexes(b) {
+    var result = [];
+    for (var i = 0; i < 9; i++) if (!b[i]) result.push(i);
+    return result;
+  }
+
+  // Minimax: O memaksimalkan, X meminimalkan. Skor dipengaruhi kedalaman
+  // agar AI memilih kemenangan tercepat dan kekalahan terlambat.
+  function minimax(b, depth, isMaximizing) {
+    var win = winnerOf(b);
+    if (win) return win.player === "O" ? 10 - depth : depth - 10;
+    var empties = emptyIndexes(b);
+    if (empties.length === 0) return 0;
+
+    var i, idx, best;
+    if (isMaximizing) {
+      best = -Infinity;
+      for (i = 0; i < empties.length; i++) {
+        idx = empties[i];
+        b[idx] = "O";
+        best = Math.max(best, minimax(b, depth + 1, false));
+        b[idx] = "";
+      }
+      return best;
+    }
+    best = Infinity;
+    for (i = 0; i < empties.length; i++) {
+      idx = empties[i];
+      b[idx] = "X";
+      best = Math.min(best, minimax(b, depth + 1, true));
+      b[idx] = "";
+    }
+    return best;
+  }
+
+  function bestMove() {
+    var empties = emptyIndexes(board);
+    // 20% langkah acak agar AI sesekali bisa dikalahkan.
+    if (Math.random() < 0.2) {
+      return empties[Math.floor(Math.random() * empties.length)];
+    }
+    var bestScore = -Infinity;
+    var moves = [];
+    for (var i = 0; i < empties.length; i++) {
+      var idx = empties[i];
+      board[idx] = "O";
+      var s = minimax(board, 0, false);
+      board[idx] = "";
+      if (s > bestScore) { bestScore = s; moves = [idx]; }
+      else if (s === bestScore) { moves.push(idx); }
+    }
+    return moves[Math.floor(Math.random() * moves.length)];
+  }
+
+  function setStatus(text, cls) {
+    statusEl.textContent = text;
+    statusEl.className = "status" + (cls ? " " + cls : "");
+  }
+  function renderScores() {
+    scoreXEl.textContent = String(scores.x);
+    scoreOEl.textContent = String(scores.o);
+    scoreDrawEl.textContent = String(scores.draw);
+    roundInfoEl.textContent = "Ronde " + round + " • yang memulai: " + (starter === "X" ? "Kamu (X)" : "AI (O)");
+  }
+  function renderBoard(winLine) {
+    for (var i = 0; i < 9; i++) {
+      var cell = cells[i];
+      cell.textContent = board[i];
+      cell.className = "cell" + (board[i] ? " " + board[i].toLowerCase() : "");
+      if (winLine && winLine.indexOf(i) !== -1) cell.className += " win-cell";
+      cell.disabled = gameOver || aiThinking || board[i] !== "";
+      cell.setAttribute("aria-label", "Kotak " + (i + 1) + (board[i] ? " berisi " + board[i] : " kosong"));
+    }
+  }
+
+  function finishRound(result) {
+    gameOver = true;
+    aiThinking = false;
+    if (result && result.player === "X") {
+      scores.x++;
+      setStatus("🎉 Kamu menang! Hebat!", "win");
+    } else if (result && result.player === "O") {
+      scores.o++;
+      setStatus("🤖 AI menang ronde ini. Coba lagi!", "lose");
+    } else {
+      scores.draw++;
+      setStatus("🤝 Seri! Tidak ada yang menang.", "draw");
+    }
+    saveScores();
+    renderScores();
+    renderBoard(result ? result.line : null);
+  }
+
+  function checkEnd() {
+    var result = winnerOf(board);
+    if (result) { finishRound(result); return true; }
+    if (emptyIndexes(board).length === 0) { finishRound(null); return true; }
+    return false;
+  }
+
+  function aiTurn() {
+    if (gameOver) return;
+    aiThinking = true;
+    setStatus("AI sedang berpikir…", "");
+    renderBoard(null);
+    var myRound = roundId;
+    setTimeout(function () {
+      if (gameOver || myRound !== roundId) return;
+      var move = bestMove();
+      if (move !== undefined && !board[move]) board[move] = "O";
+      aiThinking = false;
+      if (!checkEnd()) {
+        setStatus("Giliranmu! Ketuk kotak kosong.", "");
+        renderBoard(null);
+      }
+    }, 450);
+  }
+
+  function onCellClick(index) {
+    if (gameOver || aiThinking || board[index]) return;
+    board[index] = "X";
+    if (!checkEnd()) {
+      renderBoard(null);
+      aiTurn();
+    }
+  }
+
+  function newRound(advanceStarter) {
+    roundId++;
+    if (advanceStarter) {
+      round++;
+      starter = starter === "X" ? "O" : "X";
+    }
+    board = ["", "", "", "", "", "", "", "", ""];
+    gameOver = false;
+    aiThinking = false;
+    renderScores();
+    renderBoard(null);
+    if (starter === "O") {
+      aiTurn();
+    } else {
+      setStatus("Giliranmu! Ketuk kotak kosong.", "");
+    }
+  }
+
+  // Bangun papan
+  for (var i = 0; i < 9; i++) {
+    (function (index) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cell";
+      btn.setAttribute("role", "gridcell");
+      btn.addEventListener("click", function () { onCellClick(index); });
+      boardEl.appendChild(btn);
+      cells.push(btn);
+    })(i);
+  }
+
+  restartBtn.addEventListener("click", function () { newRound(true); });
+  resetScoreBtn.addEventListener("click", function () {
+    scores = { x: 0, o: 0, draw: 0 };
+    saveScores();
+    round = 1;
+    starter = "X";
+    newRound(false);
+    setStatus("Skor direset. Giliranmu! Ketuk kotak kosong.", "");
+  });
+
+  newRound(false);
+})();
+</script>
+</body>
+</html>
