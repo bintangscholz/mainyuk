@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Memory Match - MainYuk</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:#0B1120;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  body{min-height:100vh;display:flex;justify-content:center;padding:16px 12px 28px}
+  .wrap{width:100%;max-width:520px}
+  h1{margin:4px 0 4px;font-size:30px;text-align:center;letter-spacing:.3px}
+  h1 span{color:#38bdf8}
+  .sub{text-align:center;color:#94a3b8;margin:0 0 16px;font-size:14px}
+  .stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px}
+  .stat{background:#151F32;border:1px solid #22314f;border-radius:14px;padding:10px 6px;text-align:center}
+  .stat .label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8}
+  .stat .value{font-size:22px;font-weight:800;margin-top:2px;color:#e2e8f0}
+  .stat .value.blue{color:#38bdf8}
+  .board{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;touch-action:none}
+  .card{aspect-ratio:1/1;perspective:700px;cursor:pointer;border:0;background:none;padding:0}
+  .inner{position:relative;width:100%;height:100%;transition:transform .45s cubic-bezier(.4,.1,.2,1);transform-style:preserve-3d}
+  .card.flipped .inner,.card.matched .inner{transform:rotateY(180deg)}
+  .face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:16px;backface-visibility:hidden;-webkit-backface-visibility:hidden;font-size:clamp(30px,9vw,44px)}
+  .front{background:linear-gradient(145deg,#2563eb,#1d4ed8);border:1px solid #38bdf8;color:#fff;font-size:26px;font-weight:800;box-shadow:0 6px 16px rgba(37,99,235,.35)}
+  .back{background:#151F32;border:1px solid #2b3d5f;transform:rotateY(180deg)}
+  .card.matched .back{background:#0f2a3d;border-color:#38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,.45),0 6px 16px rgba(56,189,248,.25)}
+  .card:active .inner{filter:brightness(1.12)}
+  .btn{display:block;width:100%;margin-top:16px;padding:16px;border:0;border-radius:14px;background:linear-gradient(90deg,#2563eb,#38bdf8);color:#fff;font-size:17px;font-weight:800;cursor:pointer;min-height:56px}
+  .btn:active{transform:scale(.98)}
+  .msg{min-height:28px;text-align:center;font-weight:700;color:#38bdf8;margin:14px 0 0;font-size:16px}
+  .hint{color:#94a3b8;font-size:14px;line-height:1.6;background:#151F32;border:1px solid #22314f;border-radius:14px;padding:14px 16px;margin-top:16px}
+  .hint b{color:#e2e8f0}
+  .overlay{position:fixed;inset:0;background:rgba(3,7,18,.78);display:none;align-items:center;justify-content:center;padding:20px;z-index:10}
+  .overlay.show{display:flex}
+  .panel{background:#151F32;border:1px solid #2b3d5f;border-radius:16px;padding:28px 22px;max-width:380px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+  .panel h2{margin:0 0 8px;font-size:28px}
+  .panel p{color:#cbd5e1;line-height:1.6;margin:6px 0}
+  .panel .big{font-size:18px;color:#38bdf8;font-weight:800}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Memory <span>Match</span></h1>
+  <p class="sub">Puzzle otak: temukan semua pasangan simbol.</p>
+
+  <div class="stats">
+    <div class="stat"><div class="label">Langkah</div><div class="value blue" id="moves">0</div></div>
+    <div class="stat"><div class="label">Waktu</div><div class="value" id="timer">0:00</div></div>
+    <div class="stat"><div class="label">Terbaik</div><div class="value" id="best">-</div></div>
+  </div>
+
+  <div class="board" id="board" aria-label="Papan Memory Match"></div>
+
+  <p class="msg" id="msg">Ketuk kartu untuk mulai.</p>
+  <button class="btn" id="restartBtn" type="button">↻ Mulai Lagi</button>
+
+  <div class="hint">
+    <b>Cara main:</b> Ketuk dua kartu untuk membaliknya. Jika simbolnya sama, pasangan itu terbuka terus. Temukan semua 8 pasang dengan langkah sesedikit mungkin. Skor terbaikmu (langkah tersedikit) tersimpan di perangkat ini.
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="panel">
+    <h2>🎉 Kamu Menang!</h2>
+    <p class="big" id="winSummary"></p>
+    <p id="winBest"></p>
+    <button class="btn" id="playAgainBtn" type="button">Main Lagi</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var SYMBOLS = ["🚀","🌙","⭐","🐙","🍓","🎧","⚽","🌊"];
+  var BEST_KEY = "mainyuk_memory_match_best";
+  var boardEl = document.getElementById("board");
+  var movesEl = document.getElementById("moves");
+  var timerEl = document.getElementById("timer");
+  var bestEl = document.getElementById("best");
+  var msgEl = document.getElementById("msg");
+  var overlay = document.getElementById("overlay");
+  var winSummary = document.getElementById("winSummary");
+  var winBest = document.getElementById("winBest");
+
+  var first = null, second = null, lock = false;
+  var moves = 0, matchedPairs = 0, seconds = 0, timerId = null, started = false;
+
+  function loadBest(){
+    try {
+      var v = localStorage.getItem(BEST_KEY);
+      return v === null ? null : parseInt(v, 10);
+    } catch(e){ return null; }
+  }
+  function saveBest(v){
+    try { localStorage.setItem(BEST_KEY, String(v)); } catch(e){}
+  }
+  function renderBest(){
+    var b = loadBest();
+    bestEl.textContent = (b === null || isNaN(b)) ? "-" : String(b);
+  }
+  function formatTime(s){
+    var m = Math.floor(s/60), r = s%60;
+    return m + ":" + (r < 10 ? "0" : "") + r;
+  }
+  function startTimer(){
+    if (started) return;
+    started = true;
+    timerId = setInterval(function(){
+      seconds++;
+      timerEl.textContent = formatTime(seconds);
+    }, 1000);
+  }
+  function stopTimer(){
+    if (timerId !== null){ clearInterval(timerId); timerId = null; }
+  }
+  function shuffle(arr){
+    for (var i = arr.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+
+  function newGame(){
+    stopTimer();
+    first = null; second = null; lock = false;
+    moves = 0; matchedPairs = 0; seconds = 0; started = false;
+    movesEl.textContent = "0";
+    timerEl.textContent = "0:00";
+    msgEl.textContent = "Ketuk kartu untuk mulai.";
+    overlay.classList.remove("show");
+    renderBest();
+
+    var deck = shuffle(SYMBOLS.concat(SYMBOLS));
+    boardEl.innerHTML = "";
+    deck.forEach(function(sym){
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "card";
+      btn.dataset.symbol = sym;
+      btn.setAttribute("aria-label", "Kartu tertutup");
+      btn.innerHTML = '<span class="inner"><span class="face front">?</span><span class="face back">' + sym + '</span></span>';
+      btn.addEventListener("click", function(){ onCard(btn); });
+      boardEl.appendChild(btn);
+    });
+  }
+
+  function onCard(card){
+    if (lock) return;
+    if (card.classList.contains("flipped") || card.classList.contains("matched")) return;
+    startTimer();
+    card.classList.add("flipped");
+    card.setAttribute("aria-label", "Kartu " + card.dataset.symbol);
+
+    if (!first){ first = card; return; }
+    second = card;
+    moves++;
+    movesEl.textContent = String(moves);
+
+    if (first.dataset.symbol === second.dataset.symbol){
+      first.classList.add("matched");
+      second.classList.add("matched");
+      matchedPairs++;
+      msgEl.textContent = "Pasangan ditemukan! (" + matchedPairs + "/8)";
+      first = null; second = null;
+      if (matchedPairs === SYMBOLS.length) win();
+    } else {
+      lock = true;
+      msgEl.textContent = "Belum sama, coba ingat posisinya.";
+      var a = first, b = second;
+      first = null; second = null;
+      setTimeout(function(){
+        a.classList.remove("flipped");
+        b.classList.remove("flipped");
+        a.setAttribute("aria-label", "Kartu tertutup");
+        b.setAttribute("aria-label", "Kartu tertutup");
+        lock = false;
+      }, 750);
+    }
+  }
+
+  function win(){
+    stopTimer();
+    var best = loadBest();
+    var isRecord = (best === null || isNaN(best) || moves < best);
+    if (isRecord){ saveBest(moves); best = moves; }
+    renderBest();
+    msgEl.textContent = "Semua pasangan ditemukan!";
+    winSummary.textContent = moves + " langkah • " + formatTime(seconds);
+    winBest.textContent = isRecord
+      ? "Rekor baru! Ini langkah tersedikitmu."
+      : "Skor terbaikmu: " + best + " langkah.";
+    setTimeout(function(){ overlay.classList.add("show"); }, 450);
+  }
+
+  document.getElementById("restartBtn").addEventListener("click", newGame);
+  document.getElementById("playAgainBtn").addEventListener("click", newGame);
+  boardEl.addEventListener("touchmove", function(e){ e.preventDefault(); }, {passive:false});
+
+  newGame();
+})();
+</script>
+</body>
+</html>
