@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Balap Mobil - MainYuk</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:#0B1120;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  body{min-height:100vh;display:flex;justify-content:center;padding:14px 12px 26px}
+  .wrap{width:100%;max-width:480px}
+  h1{margin:2px 0 4px;font-size:30px;text-align:center;letter-spacing:.3px}
+  h1 span{color:#38bdf8}
+  .sub{text-align:center;color:#94a3b8;margin:0 0 14px;font-size:14px}
+  .stats{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-bottom:12px}
+  .stat{background:#151F32;border:1px solid #22314f;border-radius:14px;padding:9px 4px;text-align:center}
+  .stat .label{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8}
+  .stat .value{font-size:20px;font-weight:800;margin-top:2px;color:#e2e8f0}
+  .stat .value.blue{color:#38bdf8}
+  .stage{position:relative;border-radius:16px;overflow:hidden;border:1px solid #22314f;background:#0B1120;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+  canvas{display:block;width:100%;height:min(68vh,560px);min-height:420px;touch-action:none}
+  .overlay{position:absolute;inset:0;background:rgba(3,7,18,.72);display:none;align-items:center;justify-content:center;padding:20px;z-index:5;text-align:center}
+  .overlay.show{display:flex}
+  .panel{background:#151F32;border:1px solid #2b3d5f;border-radius:16px;padding:26px 22px;max-width:340px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+  .panel h2{margin:0 0 8px;font-size:27px}
+  .panel p{color:#cbd5e1;line-height:1.6;margin:6px 0}
+  .panel .big{font-size:18px;color:#38bdf8;font-weight:800}
+  .btn{display:block;width:100%;margin-top:14px;padding:15px;border:0;border-radius:14px;background:linear-gradient(90deg,#2563eb,#38bdf8);color:#fff;font-size:17px;font-weight:800;cursor:pointer;min-height:54px}
+  .btn:active{transform:scale(.98)}
+  .btn.ghost{background:#1e293b;border:1px solid #334155}
+  .controls{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:10px;margin-top:12px}
+  .ctl{border:1px solid #2b3d5f;background:#151F32;color:#fff;border-radius:16px;min-height:68px;font-size:26px;font-weight:800;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+  .ctl small{display:block;font-size:11px;letter-spacing:.08em;color:#94a3b8;margin-top:2px}
+  .ctl:active,.ctl.on{background:#1d4ed8;border-color:#38bdf8}
+  .ctl.turbo{background:linear-gradient(145deg,#7c2d12,#b45309);border-color:#f59e0b}
+  .ctl.turbo:active,.ctl.turbo.on{background:linear-gradient(145deg,#b45309,#f59e0b)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .row .btn{margin-top:0}
+  .msg{min-height:26px;text-align:center;font-weight:700;color:#38bdf8;margin:12px 0 0;font-size:15px}
+  .hint{color:#94a3b8;font-size:14px;line-height:1.6;background:#151F32;border:1px solid #22314f;border-radius:14px;padding:14px 16px;margin-top:14px}
+  .hint b{color:#e2e8f0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Balap <span>Mobil</span></h1>
+  <p class="sub">Salip mobil lawan, hindari tabrakan, kejar skor tertinggi!</p>
+
+  <div class="stats">
+    <div class="stat"><div class="label">Skor</div><div class="value blue" id="score">0</div></div>
+    <div class="stat"><div class="label">Salip</div><div class="value" id="overtakes">0</div></div>
+    <div class="stat"><div class="label">Nyawa</div><div class="value" id="lives">❤️❤️❤️</div></div>
+    <div class="stat"><div class="label">Terbaik</div><div class="value" id="best">0</div></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="game" aria-label="Area permainan Balap Mobil"></canvas>
+    <div class="overlay show" id="overlay">
+      <div class="panel">
+        <h2 id="ovTitle">🏎️ Balap Mobil</h2>
+        <p id="ovText">Mobilmu melaju otomatis. Geser ke kiri dan kanan untuk menyalip mobil lawan. Kamu punya 3 nyawa, jangan sampai habis!</p>
+        <p class="big" id="ovScore"></p>
+        <button class="btn" id="startBtn" type="button">▶ Mulai Balapan</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="ctl" id="leftBtn" type="button" aria-label="Belok kiri">◀<small>KIRI</small></button>
+    <button class="ctl" id="rightBtn" type="button" aria-label="Belok kanan">▶<small>KANAN</small></button>
+    <button class="ctl turbo" id="turboBtn" type="button" aria-label="Turbo">🔥<small>TURBO</small></button>
+  </div>
+
+  <div class="row">
+    <button class="btn ghost" id="pauseBtn" type="button">⏸ Jeda</button>
+    <button class="btn" id="restartBtn" type="button">↻ Main Lagi</button>
+  </div>
+
+  <p class="msg" id="msg">Tekan Mulai Balapan untuk melaju.</p>
+
+  <div class="hint">
+    <b>Cara main:</b> Mobil melaju sendiri dan makin lama makin cepat. Belok dengan tombol <b>◀ ▶</b>, panah kiri/kanan, tombol <b>A/D</b>, atau <b>geser/seret mobil</b> di layar. Tahan <b>Turbo</b> (atau spasi) untuk melaju lebih kencang dan dapat skor ekstra, tapi lebih sulit menghindar. Setiap mobil yang berhasil disalip menambah skor. Tabrakan mengurangi 1 nyawa; kalau 3 nyawa habis, balapan selesai. Skor terbaik tersimpan di perangkat ini.
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var BEST_KEY = "mainyuk_balap_mobil_best";
+  var canvas = document.getElementById("game");
+  var ctx = canvas.getContext("2d");
+  var scoreEl = document.getElementById("score");
+  var overtakesEl = document.getElementById("overtakes");
+  var livesEl = document.getElementById("lives");
+  var bestEl = document.getElementById("best");
+  var msgEl = document.getElementById("msg");
+  var overlay = document.getElementById("overlay");
+  var ovTitle = document.getElementById("ovTitle");
+  var ovText = document.getElementById("ovText");
+  var ovScore = document.getElementById("ovScore");
+  var startBtn = document.getElementById("startBtn");
+  var pauseBtn = document.getElementById("pauseBtn");
+
+  var W = 0, H = 0, DPR = 1;
+  var LANES = 3;
+  var state = "ready";
+  var score = 0, overtakes = 0, lives = 3, distance = 0;
+  var speed = 0, baseSpeed = 260, roadOffset = 0;
+  var player = { x: 0.5 };
+  var enemies = [];
+  var spawnTimer = 0;
+  var keys = { left:false, right:false, turbo:false };
+  var dragX = null;
+  var invuln = 0;
+  var shake = 0;
+  var lastTs = 0, rafId = null;
+  var ENEMY_COLORS = ["#f43f5e","#f59e0b","#a78bfa","#34d399","#facc15","#fb7185","#94a3b8"];
+
+  function loadBest(){
+    try { var v = localStorage.getItem(BEST_KEY); return v === null ? 0 : (parseInt(v,10) || 0); }
+    catch(e){ return 0; }
+  }
+  function saveBest(v){ try { localStorage.setItem(BEST_KEY, String(v)); } catch(e){} }
+  function renderBest(){ bestEl.textContent = String(loadBest()); }
+
+  function resize(){
+    var rect = canvas.getBoundingClientRect();
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(280, rect.width);
+    H = Math.max(420, rect.height);
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    draw();
+  }
+  window.addEventListener("resize", resize);
+
+  function roadGeom(){
+    var roadW = Math.min(W * 0.86, 380);
+    var roadX = (W - roadW) / 2;
+    return { x: roadX, w: roadW, laneW: roadW / LANES };
+  }
+  function laneCenter(lane){
+    var g = roadGeom();
+    return g.x + g.laneW * (lane + 0.5);
+  }
+  function carSize(){
+    var g = roadGeom();
+    var w = Math.min(g.laneW * 0.62, 64);
+    return { w: w, h: w * 1.9 };
+  }
+  function playerPx(){
+    var g = roadGeom();
+    var s = carSize();
+    return { cx: g.x + player.x * g.w, cy: H - s.h / 2 - 26, w: s.w, h: s.h };
+  }
+
+  function reset(){
+    score = 0; overtakes = 0; lives = 3; distance = 0;
+    speed = baseSpeed; roadOffset = 0;
+    player.x = 0.5;
+    enemies = []; spawnTimer = 0.6;
+    invuln = 0; shake = 0;
+    updateHud();
+  }
+  function updateHud(){
+    scoreEl.textContent = String(Math.floor(score));
+    overtakesEl.textContent = String(overtakes);
+    var hearts = "";
+    for (var i = 0; i < 3; i++) hearts += (i < lives ? "❤️" : "🖤");
+    livesEl.textContent = hearts;
+  }
+
+  function showOverlay(title, text, scoreText, btnText){
+    ovTitle.textContent = title;
+    ovText.textContent = text;
+    ovScore.textContent = scoreText || "";
+    startBtn.textContent = btnText;
+    overlay.classList.add("show");
+  }
+  function hideOverlay(){ overlay.classList.remove("show"); }
+
+  function startGame(){
+    reset();
+    state = "playing";
+    hideOverlay();
+    pauseBtn.textContent = "⏸ Jeda";
+    msgEl.textContent = "Melaju! Salip mobil lawan, jangan menabrak.";
+    lastTs = 0;
+    if (!rafId) rafId = requestAnimationFrame(loop);
+  }
+  function pauseGame(){
+    if (state !== "playing") return;
+    state = "paused";
+    pauseBtn.textContent = "▶ Lanjut";
+    showOverlay("⏸ Jeda", "Balapan dijeda. Istirahat sebentar, lalu lanjut melaju.", "Skor sementara: " + Math.floor(score), "▶ Lanjut Balapan");
+  }
+  function resumeGame(){
+    if (state !== "paused") return;
+    state = "playing";
+    hideOverlay();
+    pauseBtn.textContent = "⏸ Jeda";
+    lastTs = 0;
+    if (!rafId) rafId = requestAnimationFrame(loop);
+  }
+  function gameOver(){
+    state = "over";
+    var finalScore = Math.floor(score);
+    var best = loadBest();
+    var isRecord = finalScore > best;
+    if (isRecord){ saveBest(finalScore); best = finalScore; }
+    renderBest();
+    msgEl.textContent = "Balapan selesai. Skor akhir " + finalScore + ".";
+    showOverlay("💥 Balapan Selesai",
+      "Kamu menyalip " + overtakes + " mobil. " + (isRecord ? "Rekor baru, hebat!" : "Skor terbaikmu: " + best + "."),
+      "Skor akhir: " + finalScore,
+      "↻ Main Lagi");
+  }
+
+  function spawnEnemy(){
+    var s = carSize();
+    var lanes = [0,1,2];
+    for (var i = lanes.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = lanes[i]; lanes[i] = lanes[j]; lanes[j] = t;
+    }
+    for (var k = 0; k < lanes.length; k++){
+      var lane = lanes[k];
+      var blocked = enemies.some(function(e){ return e.lane === lane && e.y < s.h * 2.2; });
+      if (blocked) continue;
+      var topLanes = {};
+      enemies.forEach(function(e){ if (e.y < s.h * 1.6) topLanes[e.lane] = true; });
+      topLanes[lane] = true;
+      if (Object.keys(topLanes).length >= LANES) continue;
+      enemies.push({
+        lane: lane,
+        y: -s.h - 10,
+        speedFactor: 0.32 + Math.random() * 0.22,
+        color: ENEMY_COLORS[Math.floor(Math.random() * ENEMY_COLORS.length)],
+        passed: false
+      });
+      return;
+    }
+  }
+
+  function update(dt){
+    var turbo = keys.turbo;
+    var target = baseSpeed + Math.min(340, distance * 0.012);
+    speed += (target - speed) * Math.min(1, dt * 0.6);
+    var effSpeed = speed * (turbo ? 1.55 : 1);
+
+    var steer = 0;
+    if (keys.left) steer -= 1;
+    if (keys.right) steer += 1;
+    if (steer !== 0){
+      player.x += steer * dt * 1.55;
+      dragX = null;
+    } else if (dragX !== null){
+      var g = roadGeom();
+      var targetX = (dragX - g.x) / g.w;
+      player.x += (targetX - player.x) * Math.min(1, dt * 14);
+    }
+    var s = carSize();
+    var gg = roadGeom();
+    var half = (s.w / 2) / gg.w;
+    player.x = Math.max(half, Math.min(1 - half, player.x));
+
+    roadOffset = (roadOffset + effSpeed * dt) % 72;
+    distance += effSpeed * dt;
+    score += effSpeed * dt * (turbo ? 0.045 : 0.025);
+    if (invuln > 0) invuln -= dt;
+    if (shake > 0) shake = Math.max(0, shake - dt * 2.4);
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0){
+      spawnEnemy();
+      var gap = Math.max(0.55, 1.25 - distance * 0.00004);
+      spawnTimer = gap * (0.75 + Math.random() * 0.6);
+    }
+
+    var p = playerPx();
+    for (var i = enemies.length - 1; i >= 0; i--){
+      var e = enemies[i];
+      e.y += (effSpeed - speed * e.speedFactor) * dt;
+      var ex = laneCenter(e.lane);
+      var ey = e.y + s.h / 2;
+      if (!e.passed && ey - s.h / 2 > p.cy + p.h / 2){
+        e.passed = true;
+        overtakes++;
+        score += turbo ? 40 : 25;
+        msgEl.textContent = "Salipan bersih! +" + (turbo ? 40 : 25) + " poin.";
+      }
+      var overlapX = Math.abs(ex - p.cx) < (s.w * 0.82);
+      var overlapY = Math.abs(ey - p.cy) < (s.h * 0.86);
+      if (overlapX && overlapY && invuln <= 0){
+        enemies.splice(i, 1);
+        lives--;
+        shake = 1;
+        updateHud();
+        if (lives <= 0){ gameOver(); return; }
+        invuln = 1.6;
+        speed = baseSpeed * 0.75;
+        msgEl.textContent = "Tabrakan! Nyawa tersisa " + lives + ". Hati-hati ya.";
+        continue;
+      }
+      if (e.y > H + s.h) enemies.splice(i, 1);
+    }
+    updateHud();
+  }
+
+  function roundRect(x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawCar(cx, cy, w, h, color, isPlayer){
+    var x = cx - w / 2, y = cy - h / 2;
+    ctx.save();
+    ctx.fillStyle = "rgba(0,0,0,.35)";
+    roundRect(x + 3, y + 5, w, h, w * 0.28); ctx.fill();
+    ctx.fillStyle = "#0f172a";
+    var ww = w * 0.18, wh = h * 0.2;
+    [[x - ww * 0.35, y + h * 0.12],[x + w - ww * 0.65, y + h * 0.12],
+     [x - ww * 0.35, y + h * 0.68],[x + w - ww * 0.65, y + h * 0.68]].forEach(function(pos){
+      roundRect(pos[0], pos[1], ww, wh, 3); ctx.fill();
+    });
+    ctx.fillStyle = color;
+    roundRect(x, y, w, h, w * 0.3); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.18)";
+    roundRect(x + w * 0.08, y + h * 0.04, w * 0.3, h * 0.92, w * 0.2); ctx.fill();
+    ctx.fillStyle = "#0f2a3d";
+    roundRect(x + w * 0.14, y + h * 0.24, w * 0.72, h * 0.2, 6); ctx.fill();
+    ctx.fillStyle = "#164e63";
+    roundRect(x + w * 0.18, y + h * 0.47, w * 0.64, h * 0.2, 6); ctx.fill();
+    ctx.fillStyle = isPlayer ? "#fef9c3" : "#fecdd3";
+    ctx.beginPath(); ctx.arc(x + w * 0.22, y + (isPlayer ? h * 0.05 : h * 0.95), w * 0.09, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + w * 0.78, y + (isPlayer ? h * 0.05 : h * 0.95), w * 0.09, 0, Math.PI * 2); ctx.fill();
+    if (isPlayer){
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(cx - w * 0.07, y + h * 0.03, w * 0.14, h * 0.94);
+    }
+    ctx.restore();
+  }
+
+  function draw(){
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    if (shake > 0){
+      ctx.translate((Math.random() - 0.5) * 10 * shake, (Math.random() - 0.5) * 8 * shake);
+    }
+    ctx.fillStyle = "#0B1120";
+    ctx.fillRect(-12, -12, W + 24, H + 24);
+    var g = roadGeom();
+    ctx.fillStyle = "#14532d";
+    ctx.fillRect(g.x - 14, -12, 14, H + 24);
+    ctx.fillRect(g.x + g.w, -12, 14, H + 24);
+    var roadGrad = ctx.createLinearGradient(g.x, 0, g.x + g.w, 0);
+    roadGrad.addColorStop(0, "#1e293b");
+    roadGrad.addColorStop(0.5, "#334155");
+    roadGrad.addColorStop(1, "#1e293b");
+    ctx.fillStyle = roadGrad;
+    ctx.fillRect(g.x, -12, g.w, H + 24);
+    for (var y = -72 + roadOffset; y < H + 72; y += 36){
+      ctx.fillStyle = (Math.floor((y - roadOffset) / 36) % 2 === 0) ? "#e11d48" : "#f8fafc";
+      ctx.fillRect(g.x - 6, y, 6, 36);
+      ctx.fillRect(g.x + g.w, y, 6, 36);
+    }
+    ctx.fillStyle = "rgba(248,250,252,.85)";
+    for (var lane = 1; lane < LANES; lane++){
+      var lx = g.x + g.laneW * lane - 3;
+      for (var dy = -72 + roadOffset; dy < H + 72; dy += 72){
+        roundRect(lx, dy, 6, 38, 3); ctx.fill();
+      }
+    }
+    var s = carSize();
+    enemies.forEach(function(e){
+      drawCar(laneCenter(e.lane), e.y + s.h / 2, s.w, s.h, e.color, false);
+    });
+    var p = playerPx();
+    var blink = invuln > 0 && Math.floor(invuln * 8) % 2 === 0;
+    if (!blink){
+      if (keys.turbo && state === "playing"){
+        ctx.save();
+        ctx.fillStyle = "rgba(245,158,11,.85)";
+        ctx.beginPath();
+        ctx.moveTo(p.cx - p.w * 0.22, p.cy + p.h / 2);
+        ctx.lineTo(p.cx, p.cy + p.h / 2 + 26 + Math.random() * 16);
+        ctx.lineTo(p.cx + p.w * 0.22, p.cy + p.h / 2);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "rgba(56,189,248,.8)";
+        ctx.beginPath();
+        ctx.moveTo(p.cx - p.w * 0.12, p.cy + p.h / 2);
+        ctx.lineTo(p.cx, p.cy + p.h / 2 + 16 + Math.random() * 10);
+        ctx.lineTo(p.cx + p.w * 0.12, p.cy + p.h / 2);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      drawCar(p.cx, p.cy, p.w, p.h, "#2563eb", true);
+    }
+    ctx.restore();
+  }
+
+  function loop(ts){
+    rafId = null;
+    if (state !== "playing"){ draw(); return; }
+    if (!lastTs) lastTs = ts;
+    var dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    update(dt);
+    draw();
+    if (state === "playing") rafId = requestAnimationFrame(loop);
+  }
+
+  document.addEventListener("keydown", function(e){
+    var k = e.key.toLowerCase();
+    if (k === "arrowleft" || k === "a"){ keys.left = true; e.preventDefault(); }
+    else if (k === "arrowright" || k === "d"){ keys.right = true; e.preventDefault(); }
+    else if (k === " "){ keys.turbo = true; e.preventDefault(); }
+    else if (k === "p" || k === "escape"){
+      if (state === "playing") pauseGame();
+      else if (state === "paused") resumeGame();
+    }
+    else if (k === "enter"){
+      if (state === "ready" || state === "over") startGame();
+      else if (state === "paused") resumeGame();
+    }
+  });
+  document.addEventListener("keyup", function(e){
+    var k = e.key.toLowerCase();
+    if (k === "arrowleft" || k === "a") keys.left = false;
+    else if (k === "arrowright" || k === "d") keys.right = false;
+    else if (k === " ") keys.turbo = false;
+  });
+
+  function bindHold(id, prop){
+    var el = document.getElementById(id);
+    function on(e){ e.preventDefault(); keys[prop] = true; el.classList.add("on"); }
+    function off(e){ if (e) e.preventDefault(); keys[prop] = false; el.classList.remove("on"); }
+    el.addEventListener("pointerdown", on);
+    el.addEventListener("pointerup", off);
+    el.addEventListener("pointerleave", off);
+    el.addEventListener("pointercancel", off);
+    el.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  }
+  bindHold("leftBtn", "left");
+  bindHold("rightBtn", "right");
+  bindHold("turboBtn", "turbo");
+
+  function canvasX(e){
+    var rect = canvas.getBoundingClientRect();
+    return e.clientX - rect.left;
+  }
+  canvas.addEventListener("pointerdown", function(e){
+    e.preventDefault();
+    dragX = canvasX(e);
+    try { canvas.setPointerCapture(e.pointerId); } catch(err){}
+  });
+  canvas.addEventListener("pointermove", function(e){
+    if (dragX !== null){ e.preventDefault(); dragX = canvasX(e); }
+  });
+  function endDrag(){ dragX = null; }
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("touchmove", function(e){ e.preventDefault(); }, {passive:false});
+
+  startBtn.addEventListener("click", function(){
+    if (state === "paused") resumeGame();
+    else startGame();
+  });
+  pauseBtn.addEventListener("click", function(){
+    if (state === "playing") pauseGame();
+    else if (state === "paused") resumeGame();
+  });
+  document.getElementById("restartBtn").addEventListener("click", startGame);
+  document.addEventListener("visibilitychange", function(){
+    if (document.hidden && state === "playing") pauseGame();
+  });
+
+  renderBest();
+  reset();
+  resize();
+  draw();
+})();
+</script>
+</body>
+</html>
