@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Bubble Shooter — MainYuk</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{background:#0B1120;color:#f1f5f9;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  body{min-height:100dvh;padding:14px}
+  .wrap{max-width:500px;margin:0 auto}
+  header{text-align:center;margin:6px 0 12px}
+  h1{font-size:clamp(26px,7vw,38px)}
+  h1 span{color:#38bdf8}
+  .sub{color:#94a3b8;margin-top:4px;font-size:15px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+  .stat{background:#151F32;border:1px solid #22314f;border-radius:14px;padding:10px 6px;text-align:center}
+  .stat b{display:block;font-size:clamp(17px,5vw,22px);color:#38bdf8;font-variant-numeric:tabular-nums}
+  .stat small{color:#94a3b8;font-size:12px}
+  .board{background:#151F32;border:1px solid #22314f;border-radius:16px;padding:8px}
+  canvas{display:block;width:100%;border-radius:12px;background:#0e1729;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+  #status{min-height:26px;text-align:center;font-weight:700;font-size:16px;margin:12px 4px 10px;color:#e2e8f0}
+  .row{display:flex;gap:10px}
+  button{flex:1;min-height:54px;border:0;border-radius:14px;cursor:pointer;font-size:17px;font-weight:700;font-family:inherit;padding:12px 14px}
+  button:active{transform:scale(.98)}
+  #btnShoot{background:linear-gradient(135deg,#2563eb,#38bdf8);color:#fff}
+  #btnRestart{background:#151F32;color:#e2e8f0;border:1px solid #2b3d5f}
+  .help{background:#151F32;border:1px solid #22314f;border-radius:14px;padding:14px 16px;margin-top:14px;color:#cbd5e1;line-height:1.6;font-size:15px}
+  .help b{color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Bubble <span>Shooter</span></h1>
+    <p class="sub">Tembak gelembung, satukan 3 warna sama, bersihkan papan!</p>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><b id="stScore">0</b><small>Skor</small></div>
+    <div class="stat"><b id="stBest">0</b><small>Skor terbaik</small></div>
+    <div class="stat"><b id="stRow">6</b><small>Tembakan ke baris baru</small></div>
+  </div>
+
+  <div class="board">
+    <canvas id="game" aria-label="Area permainan Bubble Shooter"></canvas>
+  </div>
+
+  <p id="status" aria-live="polite">Arahkan bidikan, lalu lepas untuk menembak!</p>
+
+  <div class="row">
+    <button id="btnShoot" type="button">🎯 Tembak</button>
+    <button id="btnRestart" type="button">↺ Main Lagi</button>
+  </div>
+
+  <div class="help">
+    <b>Cara main:</b> Gerakkan mouse atau seret jari untuk membidik, lalu klik / lepas jari untuk menembak
+    (atau tekan tombol <b>Tembak</b>; di keyboard pakai ← → dan Spasi). Gelembung berikutnya tampil di kanan bawah.
+    Jika <b>3 gelembung atau lebih</b> berwarna sama saling terhubung, semuanya pecah. Gelembung yang tidak lagi
+    terhubung ke atas akan jatuh dan memberi skor ekstra. Setiap <b>6 tembakan</b>, baris gelembung baru turun dari atas.
+    Jangan sampai gelembung melewati <b>garis merah</b> — bersihkan seluruh papan untuk menang!
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var COLS = 10;
+  var START_ROWS = 5;
+  var SHOTS_PER_ROW = 6;
+  var COLORS = ["#ef4444", "#38bdf8", "#22c55e", "#facc15", "#a855f7"];
+  var KEY = "mainyuk-bubble-shooter-best";
+
+  var canvas = document.getElementById("game");
+  var ctx = canvas.getContext("2d");
+  var stScore = document.getElementById("stScore");
+  var stBest = document.getElementById("stBest");
+  var stRow = document.getElementById("stRow");
+  var statusEl = document.getElementById("status");
+  var btnShoot = document.getElementById("btnShoot");
+  var btnRestart = document.getElementById("btnRestart");
+
+  // Ukuran logis canvas (CSS pixel), dihitung ulang saat resize.
+  var W = 360, H = 504, D = 36, R = 18, rowH = 31;
+  var shooterX = 180, shooterY = 448, dangerY = 394;
+
+  var grid = [];          // grid[r][c] = indeks warna atau -1
+  var parityOffset = 0;   // menjaga posisi gelembung saat baris baru disisipkan di atas
+  var score = 0;
+  var shotsSinceRow = 0;
+  var aim = 0;            // radian dari arah atas, positif ke kanan
+  var current = 0, next = 1;
+  var projectile = null;  // {x,y,vx,vy,color}
+  var falling = [];       // {x,y,color,vy}
+  var particles = [];     // {x,y,vx,vy,life,color}
+  var gameState = "playing"; // playing | won | over
+  var aiming = false;
+  var lastTime = 0;
+
+  function bestScore(){
+    try{
+      var v = parseInt(localStorage.getItem(KEY), 10);
+      return isFinite(v) && v > 0 ? v : 0;
+    }catch(e){ return 0; }
+  }
+  function saveBest(){
+    if(score > bestScore()){
+      try{ localStorage.setItem(KEY, String(score)); }catch(e){}
+    }
+  }
+  function setStatus(t){ statusEl.textContent = t; }
+  function renderStats(){
+    stScore.textContent = String(score);
+    stBest.textContent = String(Math.max(bestScore(), score));
+    stRow.textContent = String(Math.max(0, SHOTS_PER_ROW - shotsSinceRow));
+  }
+
+  // ---------- Geometri grid heksagonal (offset) ----------
+  function effParity(r){ return (r + parityOffset) % 2; }
+  function colsFor(r){ return effParity(r) === 0 ? COLS : COLS - 1; }
+  function cellX(r, c){ return R + c * D + (effParity(r) === 1 ? R : 0); }
+  function cellY(r){ return R + 6 + r * rowH; }
+  function valid(r, c){ return r >= 0 && c >= 0 && c < colsFor(r); }
+  function ensureRow(r){
+    while(grid.length <= r){
+      var row = [];
+      for(var c = 0; c < colsFor(grid.length); c++) row.push(-1);
+      grid.push(row);
+    }
+  }
+  function neighbors(r, c){
+    var dirs = effParity(r) === 0
+      ? [[0,-1],[0,1],[-1,-1],[-1,0],[1,-1],[1,0]]
+      : [[0,-1],[0,1],[-1,0],[-1,1],[1,0],[1,1]];
+    var out = [];
+    for(var i = 0; i < dirs.length; i++){
+      var nr = r + dirs[i][0], nc = c + dirs[i][1];
+      if(valid(nr, nc)) out.push([nr, nc]);
+    }
+    return out;
+  }
+  function bubbleAt(r, c){
+    if(r < 0 || r >= grid.length || !valid(r, c)) return -1;
+    return grid[r][c];
+  }
+  function boardEmpty(){
+    for(var r = 0; r < grid.length; r++)
+      for(var c = 0; c < grid[r].length; c++)
+        if(grid[r][c] !== -1) return false;
+    return true;
+  }
+  function presentColors(){
+    var seen = {}, out = [];
+    for(var r = 0; r < grid.length; r++)
+      for(var c = 0; c < grid[r].length; c++)
+        if(grid[r][c] !== -1 && !seen[grid[r][c]]){ seen[grid[r][c]] = true; out.push(grid[r][c]); }
+    return out.length ? out : COLORS.map(function(_, i){ return i; });
+  }
+  function randomColor(){
+    var pool = presentColors();
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  function randomRow(r){
+    var row = [];
+    for(var c = 0; c < colsFor(r); c++){
+      // Sesekali salin warna tetangga kiri agar terbentuk kelompok warna.
+      if(c > 0 && Math.random() < 0.42) row.push(row[c - 1]);
+      else row.push(Math.floor(Math.random() * COLORS.length));
+    }
+    return row;
+  }
+
+  // ---------- Alur permainan ----------
+  function newGame(){
+    grid = [];
+    parityOffset = 0;
+    score = 0;
+    shotsSinceRow = 0;
+    aim = 0;
+    projectile = null;
+    falling = [];
+    particles = [];
+    gameState = "playing";
+    for(var r = 0; r < START_ROWS; r++) grid.push(randomRow(r));
+    current = randomColor();
+    next = randomColor();
+    setStatus("Arahkan bidikan, lalu lepas untuk menembak!");
+    renderStats();
+  }
+
+  function shoot(){
+    if(gameState !== "playing" || projectile) return;
+    var speed = Math.max(520, H * 1.25); // px/detik
+    projectile = {
+      x: shooterX, y: shooterY,
+      vx: Math.sin(aim) * speed,
+      vy: -Math.cos(aim) * speed,
+      color: current
+    };
+    current = next;
+    next = randomColor();
+  }
+
+  function addParticles(x, y, colorIdx){
+    for(var i = 0; i < 10; i++){
+      var a = Math.random() * Math.PI * 2;
+      var s = 60 + Math.random() * 160;
+      particles.push({x:x, y:y, vx:Math.cos(a)*s, vy:Math.sin(a)*s - 40, life:0.45, color:COLORS[colorIdx]});
+    }
+  }
+
+  function flood(r, c, color, matchColor){
+    var seen = {}, stack = [[r, c]], out = [];
+    seen[r + "," + c] = true;
+    while(stack.length){
+      var cur = stack.pop();
+      out.push(cur);
+      var ns = neighbors(cur[0], cur[1]);
+      for(var i = 0; i < ns.length; i++){
+        var nr = ns[i][0], nc = ns[i][1], key = nr + "," + nc;
+        if(seen[key]) continue;
+        var v = bubbleAt(nr, nc);
+        if(v === -1) continue;
+        if(matchColor && v !== color) continue;
+        seen[key] = true;
+        stack.push([nr, nc]);
+      }
+    }
+    return out;
+  }
+
+  function trimRows(){
+    while(grid.length && grid[grid.length - 1].every(function(v){ return v === -1; })) grid.pop();
+  }
+
+  function checkDanger(){
+    for(var r = 0; r < grid.length; r++)
+      for(var c = 0; c < grid[r].length; c++)
+        if(grid[r][c] !== -1 && cellY(r) + R > dangerY) return true;
+    return false;
+  }
+
+  function endGame(won){
+    gameState = won ? "won" : "over";
+    if(won) score += 500;
+    saveBest();
+    setStatus(won
+      ? "🎉 Menang! Papan bersih, bonus +500. Skor akhir: " + score + ". Klik Main Lagi untuk bermain lagi."
+      : "💥 Game over! Gelembung melewati garis merah. Skor: " + score + ". Klik Main Lagi untuk mencoba lagi.");
+    renderStats();
+  }
+
+  function insertNewRow(){
+    parityOffset = parityOffset ^ 1; // gelembung lama mempertahankan posisi horizontalnya
+    grid.unshift(randomRow(0));
+    setStatus("⬇️ Baris gelembung baru turun dari atas!");
+  }
+
+  function resolvePlacement(r, c){
+    var color = grid[r][c];
+    var group = flood(r, c, color, true);
+    var popped = 0, fell = 0;
+
+    if(group.length >= 3){
+      group.forEach(function(cell){
+        addParticles(cellX(cell[0], cell[1]), cellY(cell[0]), grid[cell[0]][cell[1]]);
+        grid[cell[0]][cell[1]] = -1;
+      });
+      popped = group.length;
+      score += popped * 10;
+
+      // Gelembung yang tidak terhubung ke baris atas jatuh.
+      var connected = {};
+      if(grid.length){
+        for(var cc = 0; cc < grid[0].length; cc++){
+          if(grid[0][cc] !== -1){
+            flood(0, cc, grid[0][cc], false).forEach(function(cell){
+              connected[cell[0] + "," + cell[1]] = true;
+            });
+          }
+        }
+      }
+      for(var rr = 0; rr < grid.length; rr++){
+        for(var c2 = 0; c2 < grid[rr].length; c2++){
+          if(grid[rr][c2] !== -1 && !connected[rr + "," + c2]){
+            falling.push({x:cellX(rr, c2), y:cellY(rr), color:grid[rr][c2], vy:40});
+            grid[rr][c2] = -1;
+            fell++;
+          }
+        }
+      }
+      score += fell * 20;
+    }
+    trimRows();
+
+    if(boardEmpty()){ endGame(true); return; }
+
+    if(popped) setStatus("💥 " + popped + " gelembung pecah!" + (fell ? " " + fell + " jatuh, skor ekstra!" : ""));
+    else setStatus("Tidak pecah. Satukan 3 warna sama!");
+
+    if(checkDanger()){ endGame(false); return; }
+
+    shotsSinceRow++;
+    if(shotsSinceRow >= SHOTS_PER_ROW){
+      shotsSinceRow = 0;
+      insertNewRow();
+      if(checkDanger()){ endGame(false); return; }
+    }
+    renderStats();
+  }
+
+  function snapProjectile(hitR, hitC){
+    var p = projectile;
+    projectile = null;
+    var candidates = [];
+    if(hitR !== null){
+      neighbors(hitR, hitC).forEach(function(cell){
+        ensureRow(cell[0]);
+        if(grid[cell[0]][cell[1]] === -1) candidates.push(cell);
+      });
+    }
+    if(!candidates.length){
+      var maxRow = grid.length + 1;
+      for(var r = 0; r <= maxRow; r++){
+        ensureRow(r);
+        for(var c = 0; c < colsFor(r); c++)
+          if(grid[r][c] === -1) candidates.push([r, c]);
+      }
+    }
+    var best = candidates[0], bestDist = Infinity;
+    candidates.forEach(function(cell){
+      var dx = cellX(cell[0], cell[1]) - p.x;
+      var dy = cellY(cell[0]) - p.y;
+      var d = dx * dx + dy * dy;
+      if(d < bestDist){ bestDist = d; best = cell; }
+    });
+    ensureRow(best[0]);
+    grid[best[0]][best[1]] = p.color;
+    resolvePlacement(best[0], best[1]);
+  }
+
+  function updateProjectile(dt){
+    if(!projectile) return;
+    var steps = Math.max(1, Math.ceil((Math.hypot(projectile.vx, projectile.vy) * dt) / (R / 2)));
+    var sdt = dt / steps;
+    for(var s = 0; s < steps; s++){
+      if(!projectile) return;
+      projectile.x += projectile.vx * sdt;
+      projectile.y += projectile.vy * sdt;
+      if(projectile.x < R){ projectile.x = R; projectile.vx = Math.abs(projectile.vx); }
+      if(projectile.x > W - R){ projectile.x = W - R; projectile.vx = -Math.abs(projectile.vx); }
+      if(projectile.y <= R + 6){ snapProjectile(null, null); return; }
+      for(var r = 0; r < grid.length; r++){
+        for(var c = 0; c < grid[r].length; c++){
+          if(grid[r][c] === -1) continue;
+          var dx = cellX(r, c) - projectile.x;
+          var dy = cellY(r) - projectile.y;
+          if(dx * dx + dy * dy < (D * 0.9) * (D * 0.9)){
+            snapProjectile(r, c);
+            return;
+          }
+        }
+      }
+    }
+  }
+
+  // ---------- Menggambar ----------
+  function drawBubble(x, y, colorIdx, radius){
+    var rad = radius || R - 1;
+    ctx.beginPath();
+    ctx.arc(x, y, rad, 0, Math.PI * 2);
+    ctx.fillStyle = COLORS[colorIdx];
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(255,255,255,0.35)";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x - rad * 0.35, y - rad * 0.4, rad * 0.28, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.55)";
+    ctx.fill();
+  }
+
+  function drawAim(){
+    if(gameState !== "playing" || projectile) return;
+    var x = shooterX, y = shooterY;
+    var vx = Math.sin(aim), vy = -Math.cos(aim);
+    ctx.save();
+    ctx.strokeStyle = "rgba(56,189,248,0.75)";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([2, 10]);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    var remaining = H * 0.62, bounces = 0;
+    while(remaining > 0 && bounces < 3){
+      var tWall = vx > 0.001 ? (W - R - x) / vx : (vx < -0.001 ? (R - x) / vx : Infinity);
+      var tTop = (R + 6 - y) / vy;
+      var t = Math.min(remaining, tWall, tTop);
+      x += vx * t; y += vy * t; remaining -= t;
+      ctx.lineTo(x, y);
+      if(t === tTop || remaining <= 0) break;
+      vx = -vx; bounces++;
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw(){
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#0e1729";
+    ctx.fillRect(0, 0, W, H);
+
+    // Garis bahaya
+    ctx.save();
+    ctx.strokeStyle = "rgba(239,68,68,0.85)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(0, dangerY);
+    ctx.lineTo(W, dangerY);
+    ctx.stroke();
+    ctx.restore();
+
+    drawAim();
+
+    for(var r = 0; r < grid.length; r++)
+      for(var c = 0; c < grid[r].length; c++)
+        if(grid[r][c] !== -1) drawBubble(cellX(r, c), cellY(r), grid[r][c]);
+
+    falling.forEach(function(f){ drawBubble(f.x, f.y, f.color); });
+
+    particles.forEach(function(p){
+      ctx.globalAlpha = Math.max(0, p.life / 0.45);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = p.color;
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    if(projectile) drawBubble(projectile.x, projectile.y, projectile.color);
+
+    // Penembak
+    ctx.beginPath();
+    ctx.arc(shooterX, shooterY + R * 0.9, R * 1.25, Math.PI, 0);
+    ctx.fillStyle = "#2563eb";
+    ctx.fill();
+    ctx.save();
+    ctx.translate(shooterX, shooterY);
+    ctx.rotate(aim);
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(-4, -R * 1.7, 8, R * 1.1);
+    ctx.restore();
+    if(gameState === "playing" && !projectile) drawBubble(shooterX, shooterY, current);
+
+    // Gelembung berikutnya
+    var nx = W - R - 12, ny = H - R - 14;
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "12px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Berikutnya", nx, ny - R - 6);
+    drawBubble(nx, ny, next, R * 0.8);
+
+    if(gameState !== "playing"){
+      ctx.fillStyle = "rgba(11,17,32,0.72)";
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 " + Math.round(W * 0.1) + "px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(gameState === "won" ? "🎉 MENANG!" : "💥 GAME OVER", W / 2, H / 2 - 10);
+      ctx.font = "600 17px system-ui, sans-serif";
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillText("Skor: " + score, W / 2, H / 2 + 24);
+      ctx.font = "15px system-ui, sans-serif";
+      ctx.fillText("Klik tombol Main Lagi untuk bermain lagi", W / 2, H / 2 + 50);
+    }
+  }
+
+  function frame(ts){
+    var dt = Math.min(0.033, lastTime ? (ts - lastTime) / 1000 : 0.016);
+    lastTime = ts;
+    updateProjectile(dt);
+    falling = falling.filter(function(f){
+      f.vy += 900 * dt;
+      f.y += f.vy * dt;
+      return f.y < H + D;
+    });
+    particles = particles.filter(function(p){
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 500 * dt;
+      return p.life > 0;
+    });
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- Ukuran / resize ----------
+  function resize(){
+    var parentW = canvas.parentElement.clientWidth - 16;
+    var newW = Math.max(280, Math.min(484, parentW));
+    var newH = Math.round(Math.max(460, Math.min(640, newW * 1.4)));
+    var scale = W ? newW / W : 1;
+    W = newW; H = newH;
+    D = W / COLS; R = D / 2; rowH = D * 0.866;
+    shooterX = W / 2;
+    shooterY = H - R - 26;
+    dangerY = shooterY - D * 1.6;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.height = H + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if(scale !== 1){
+      if(projectile){ projectile.x *= scale; projectile.y *= scale; }
+      falling.forEach(function(f){ f.x *= scale; f.y *= scale; });
+      particles.forEach(function(p){ p.x *= scale; p.y *= scale; });
+    }
+  }
+
+  // ---------- Input ----------
+  function aimAt(clientX, clientY){
+    var rect = canvas.getBoundingClientRect();
+    var x = (clientX - rect.left) * (W / rect.width);
+    var y = (clientY - rect.top) * (H / rect.height);
+    var dx = x - shooterX;
+    var dy = shooterY - y;
+    if(dy < 12) dy = 12;
+    aim = Math.max(-1.25, Math.min(1.25, Math.atan2(dx, dy)));
+  }
+  canvas.addEventListener("pointerdown", function(e){
+    e.preventDefault();
+    aiming = true;
+    aimAt(e.clientX, e.clientY);
+  });
+  canvas.addEventListener("pointermove", function(e){
+    if(e.pointerType === "mouse" || aiming) aimAt(e.clientX, e.clientY);
+  });
+  canvas.addEventListener("pointerup", function(e){
+    e.preventDefault();
+    aimAt(e.clientX, e.clientY);
+    if(aiming) shoot();
+    aiming = false;
+  });
+  canvas.addEventListener("pointercancel", function(){ aiming = false; });
+  document.addEventListener("keydown", function(e){
+    if(e.key === "ArrowLeft"){ aim = Math.max(-1.25, aim - 0.06); e.preventDefault(); }
+    else if(e.key === "ArrowRight"){ aim = Math.min(1.25, aim + 0.06); e.preventDefault(); }
+    else if(e.key === " "){ shoot(); e.preventDefault(); }
+  });
+  btnShoot.addEventListener("click", shoot);
+  btnRestart.addEventListener("click", newGame);
+  window.addEventListener("resize", resize);
+
+  resize();
+  newGame();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
